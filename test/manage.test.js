@@ -94,6 +94,40 @@ test('manager lists both states and partial archive / restore affects only the s
   assert.equal(archived.size, 0)
 })
 
+test('management titles use real snapshots or a human prompt, never the session id', async t => {
+  const { ctx, index, manage } = await fixture(t)
+  index.sessions.set('one', { title: ' one ', docs: [
+    { type: 'user/message', chat: false, text: 'internal' },
+    { type: 'user/message', chat: true, text: '  First\n question ' },
+  ] })
+  index.sessions.set('old', { title: '', docs: [] })
+  ctx.sessionQuery.readTitleSnapshots = async ids => ids.map(sessionId => ({
+    sessionId, value: { title: { title: sessionId === 'old' ? 'Recovered' : sessionId } },
+  }))
+  const { rows } = await manage({ action: 'list' })
+  assert.deepEqual(rows.map(row => row.title), ['First question', 'Recovered', 'test live', 'test child'])
+})
+
+test('blank classification checks live metadata or turns and preserves unreadable and textless conversations', async t => {
+  const { ctx, index, manage } = await fixture(t)
+  for (const id of index.sessions.keys()) index.sessions.set(id, { title: '', docs: [] })
+  ctx.sessions.set('live', { blank: true })
+  ctx.sessionQuery.getListMetadata = session => session
+  ctx.sessionQuery.readTitleSnapshots = () => { throw new Error('unavailable') }
+  const reads = []
+  ctx.sessionQuery.listEvents = async id => {
+    reads.push(id)
+    if (id === 'child') throw new Error('unavailable')
+    return id === 'old' ? [{ type: 'turn/start' }] : []
+  }
+  const { rows } = await manage({ action: 'list' })
+  assert.deepEqual(reads, ['one', 'old', 'child'])
+  assert.deepEqual(rows.filter(row => row.blank).map(row => row.id), ['one', 'live'])
+  assert.ok(rows.every(row => row.title === ''))
+  const single = await manage({ action: 'list', sessionId: 'live' })
+  assert.equal(single.rows[0].blank, true)
+})
+
 test('manager uses registered workspace membership before the closest path and keeps unassigned rows', async t => {
   const { ctx, manage, headers } = await fixture(t)
   ctx.workspaceRegistry.list = () => [

@@ -579,6 +579,8 @@ test('workspace groups select beyond visible rows and retain selections across f
     workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
   }))
   const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
+  const blank = { id: 'session-00000000-1111-2222-3333-444444444444', blank: true, archived: false, cwd: 'work/demo' }
+  rows.push(blank)
   const calls = []
   const values = []
   let cursor = 0, mount
@@ -605,6 +607,15 @@ test('workspace groups select beyond visible rows and retain selections across f
   mount()
   await new Promise(resolve => setImmediate(resolve))
   const groupNodes = () => render().filter(node => node.props?.className === 'dgs-workspace')
+  const blanks = () => render().find(node => node.children.includes('显示空白会话（1）')).children[0].props
+  assert.equal(blanks().checked, false)
+  assert.ok(!render().some(node => node.children.includes('空白会话')))
+  blanks().onChange()
+  assert.ok(render().some(node => node.children.includes('空白会话') && node.props.title === blank.id))
+  all()
+  assert.ok(render().some(node => node.children.includes('已选 124 / 124')))
+  blanks().onChange()
+  assert.ok(render().some(node => node.children.includes('已选 0 / 123')))
   assert.equal(groupNodes().length, 3)
   assert.ok(nodes(groupNodes()[0]).some(node => node.children.includes('Blue')))
   assert.ok(nodes(groupNodes()[2]).some(node => node.children.includes('未关联工作区')))
@@ -621,6 +632,9 @@ test('workspace groups select beyond visible rows and retain selections across f
   assert.equal(greenRows().length, 60)
   assert.ok(greenRows().every(row => row.children[0].props.checked))
   const filter = value => render().find(node => node.props?.className === 'dgs-input').props.onChange({ target: { value } })
+  filter(blank.id)
+  assert.ok(render().some(node => node.children.includes('空白会话')))
+  assert.ok(!render().some(node => node.children.includes(blank.id)))
   filter('blue')
   assert.equal(groupNodes().length, 1)
   assert.ok(render().some(node => node.children.includes('已选 0 / 22')))
@@ -693,6 +707,10 @@ test('compact delete follows the menu, flips above it, stays on-screen and dismi
   const card = tree.find(node => node.tag === 'dialog')
   assert.ok(card.props.className.includes('dgs-quick'))
   assert.ok(tree.some(node => node.children.includes(target.displayTitle)))
+  assert.ok(tree.some(node => node.children.some(text => typeof text === 'string' && text.includes('专属目录') && text.includes('项目文件'))))
+  assert.ok(tree.some(node => node.children.includes('不经过回收站，删除后无法恢复。')))
+  const unnamed = nodes(api.ManagerDialog({ target: { ...target, displayTitle: target.sessionId }, t: api.COPY.zh }))
+  assert.ok(unnamed.some(node => node.children.includes('未命名会话')))
   assert.ok(!tree.some(node => node.props?.className === 'dgs-manage-list'))
   card.props.onClick({ target: dialog, currentTarget: dialog })
   assert.equal(api.store.get().manager, undefined)
