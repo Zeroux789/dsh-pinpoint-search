@@ -85,7 +85,7 @@ Restart DSH. The icon shows up in the top-left icon rail, next to Plugins and Sc
 
 ### Manage sessions
 
-Open **Manage sessions** from the top right of Search for all workspaces. Right-click a workspace in the sidebar and choose **Manage sessions** to limit the list, refresh and selection to that workspace.
+Open **Manage sessions** from the top right of Search or by right-clicking a workspace or session in the sidebar. All three entry points open the same list of sessions across all workspaces.
 
 Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including collapsed rows. The top checkbox selects all matches within the current scope. Collapsing a group keeps selections. Changing filters clears them.
 

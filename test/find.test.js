@@ -692,16 +692,15 @@ function nativeMenus() {
   return { menus, overlay, calls }
 }
 
-test('workspace context menu opens management scoped by id and keeps that scope on refresh', async () => {
+for (const kind of ['workspace', 'session']) test(kind + ' menu opens all sessions and refreshes without a filter', async () => {
   const { menus, overlay, calls } = nativeMenus()
-  assert.equal(menus.workspace.resolve({}).length, 0)
-  const [action] = menus.workspace.resolve({ workspaceId: 'ws-2', displayTitle: 'Demo' })
+  const [action] = menus[kind].resolve({ workspaceId: 'ws-2', sessionId: 'chosen', displayTitle: 'Demo' })
   assert.equal(action.label, '会话管理')
+  assert.ok(!action.danger)
   action.run()
   const el = overlay()
   const { target } = el.tag(el.props).props
-  assert.equal(target.workspaceId, 'ws-2')
-  assert.equal(target.sessionId, undefined)
+  assert.deepEqual(Object.keys(target), [])
   assert.equal(calls.length, 0)
   let mount
   const api = client({ fetch: async (_, opts) => {
@@ -709,17 +708,17 @@ test('workspace context menu opens management scoped by id and keeps that scope 
     return response({ ok: true, rows: [] })
   } }, { useMemo: fn => fn(), useRef: () => ({}), useLayoutEffect() {}, useEffect: fn => { mount = fn } })
   const tree = nodes(api.ManagerDialog({ target, t: api.COPY.zh }))
-  assert.ok(tree.some(node => node.children.includes('会话管理 · Demo')))
+  assert.ok(tree.some(node => node.children.includes('会话管理')))
   mount()
   await new Promise(resolve => setImmediate(resolve))
   await tree.find(node => node.children.includes('刷新')).props.onClick()
-  assert.deepEqual(calls, Array(2).fill({ action: 'list', workspaceId: 'ws-2' }))
+  assert.deepEqual(calls, [{ action: 'list' }, { action: 'list' }])
 })
 
 test('the native context menu captures the clicked session and waits for user confirmation', () => {
   const { menus: { session: menu }, overlay, calls } = nativeMenus()
   assert.equal(menu.target, 'session')
-  const [action] = menu.resolve({ sessionId: 'chosen', displayTitle: 'demo' })
+  const [, action] = menu.resolve({ sessionId: 'chosen', displayTitle: 'demo' })
   assert.equal(action.label, '永久删除会话')
   assert.equal(action.danger, true)
   action.run()

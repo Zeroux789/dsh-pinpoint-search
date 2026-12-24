@@ -143,7 +143,7 @@ test('manager uses registered workspace membership before the closest path and k
   assert.deepEqual(list.rows.map(row => row.workspaceId), ['root', 'sub', undefined, undefined])
 })
 
-test('workspace lists and tickets stay scoped even for duplicate names, nested folders and missing workspaces', async t => {
+test('all workspaces appear together while quick deletion stays limited to the clicked session', async t => {
   const { ctx, manage, headers } = await fixture(t)
   ctx.workspaceRegistry.list = () => [
     { id: 'root', title: 'Demo', path: '/work', sessionIds: ['one'] },
@@ -151,13 +151,12 @@ test('workspace lists and tickets stay scoped even for duplicate names, nested f
   ]
   headers.get('one').cwd = '/work/src'
   headers.get('live').cwd = '/work/src/lib'
-  const list = await manage({ action: 'list', workspaceId: 'sub' })
-  assert.deepEqual(list.rows.map(row => row.id), ['old', 'live'])
-  assert.deepEqual(list.workspaces.map(space => space.id), ['sub'])
-  await assert.rejects(manage({ action: 'delete', ids: ['one'], confirmed: 1, ticket: list.ticket }), /invalid/)
-  const missing = await manage({ action: 'list', workspaceId: 'gone' })
-  assert.deepEqual(missing.rows, [])
-  assert.deepEqual(missing.workspaces, [])
+  const list = await manage({ action: 'list' })
+  assert.deepEqual(list.rows.map(row => row.id), ['one', 'old', 'live', 'child'])
+  assert.deepEqual(list.workspaces.map(space => space.id), ['root', 'sub'])
+  const single = await manage({ action: 'list', sessionId: 'old' })
+  assert.deepEqual(single.rows.map(row => row.id), ['old'])
+  await assert.rejects(manage({ action: 'delete', ids: ['one'], confirmed: 1, ticket: single.ticket }), /invalid/)
 })
 
 test('delete requires the exact list, a matching confirmation count and an unused ticket', async t => {
