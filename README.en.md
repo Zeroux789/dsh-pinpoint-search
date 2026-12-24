@@ -85,9 +85,9 @@ Restart DSH. The icon shows up in the top-left icon rail, next to Plugins and Sc
 
 ### Manage sessions
 
-Open **Manage sessions** from the top right of Search. Filter by archive state, title, directory or ID. Select all includes every filtered row. Changing filters clears the selection. Archive and restore apply to eligible selected sessions.
+Open **Manage sessions** from the top right of Search. Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including hidden rows. The top checkbox selects across groups. Collapsing a group keeps selections. Changing filters clears them.
 
-Permanent deletion is also available from a sidebar session's context menu. **Deletion cannot be undone.** For a batch, type the count to confirm. The deletion adapter targets local DSH 0.3.0-rc.4 JSONL session directories and cleans associated caches and workspace references. It leaves project files and unselected children alone and skips busy, locked or unverifiable sessions.
+The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion cannot be undone.** For a batch, type the count to confirm. The deletion adapter targets local DSH 0.3.0-rc.4 JSONL session directories and cleans associated caches and workspace references. It leaves project files and unselected children alone and skips busy, locked or unverifiable sessions.
 
 | Action | Effect |
 |---|---|

@@ -94,6 +94,21 @@ test('manager lists both states and partial archive / restore affects only the s
   assert.equal(archived.size, 0)
 })
 
+test('manager uses registered workspace membership before the closest path and keeps unassigned rows', async t => {
+  const { ctx, manage, headers } = await fixture(t)
+  ctx.workspaceRegistry.list = () => [
+    { id: 'root', title: 'Project', path: '/work', sessionIds: ['one'] },
+    { id: 'sub', title: 'Nested', path: '/work/src', sessionIds: [] },
+  ]
+  headers.get('one').cwd = '/work/src'
+  headers.get('old').cwd = '/work/src/lib'
+  headers.get('live').cwd = '/workshop'
+  headers.get('child').cwd = undefined
+  const list = await manage({ action: 'list' })
+  assert.deepEqual(list.workspaces.map(s => s.id), ['root', 'sub'])
+  assert.deepEqual(list.rows.map(row => row.workspaceId), ['root', 'sub', undefined, undefined])
+})
+
 test('delete requires the exact list, a matching confirmation count and an unused ticket', async t => {
   const { manage, log } = await fixture(t)
   const { ticket } = await manage({ action: 'list', sessionId: 'one' })

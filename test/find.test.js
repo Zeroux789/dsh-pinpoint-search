@@ -568,22 +568,24 @@ function client(extra = {}, hooks = {}) {
   runInNewContext(source.replace('    function SidebarGlyph({ size }) {',
     `    return { ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
         loadMore, switchTab, hostFilters, restoredCursor, searchCurrentSession, centerMatch, mainFlow, store,
-        activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, ManagerDialog, showManager, COPY,
+        activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, ManagerDialog, showManager, placeConfirmation, COPY,
         mount: id => { mountedSession = id } }; function SidebarGlyph({ size }) {`), mock)
   return api
 }
 
-test('manager selects all filtered sessions across pages, clears hidden selections and validates the delete count', async () => {
+test('workspace groups select beyond visible rows and retain selections across folds, never across filters', async () => {
   const rows = Array.from({ length: 123 }, (_, i) => ({
     id: 's' + i, title: 'Example ' + i, archived: i >= 100, cwd: i === 0 ? 'work/other' : 'work/demo',
+    workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
   }))
+  const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
   const calls = []
   const values = []
   let cursor = 0, mount
   const api = client({ fetch: async (url, opts) => {
     const body = JSON.parse(opts.body)
     calls.push(body)
-    return response(body.action === 'list' ? { ok: true, rows, ticket: 'test' }
+    return response(body.action === 'list' ? { ok: true, rows, workspaces, ticket: 'test' }
       : { ok: true, failed: [], removed: body.ids, warnings: [] })
   } }, {
     useState(value) {
@@ -602,6 +604,27 @@ test('manager selects all filtered sessions across pages, clears hidden selectio
   render()
   mount()
   await new Promise(resolve => setImmediate(resolve))
+  const groupNodes = () => render().filter(node => node.props?.className === 'dgs-workspace')
+  assert.equal(groupNodes().length, 3)
+  assert.ok(nodes(groupNodes()[0]).some(node => node.children.includes('Blue')))
+  assert.ok(nodes(groupNodes()[2]).some(node => node.children.includes('未关联工作区')))
+  const green = () => nodes(groupNodes()[1])
+  const greenRows = () => green().filter(node => node.props?.className === 'dgs-manage-row')
+  assert.equal(greenRows().length, 20)
+  green().find(node => node.props?.['aria-label'] === '全选 Green').props.onChange()
+  assert.ok(render().some(node => node.children.includes('已选 100 / 123')))
+  green().find(node => node.props?.['aria-expanded']).props.onClick()
+  assert.equal(greenRows().length, 0)
+  assert.ok(render().some(node => node.children.includes('已选 100 / 123')))
+  green().find(node => node.props?.['aria-expanded'] === false).props.onClick()
+  green().find(node => node.children.includes('加载更多（已显示 20 / 100）')).props.onClick()
+  assert.equal(greenRows().length, 60)
+  assert.ok(greenRows().every(row => row.children[0].props.checked))
+  const filter = value => render().find(node => node.props?.className === 'dgs-input').props.onChange({ target: { value } })
+  filter('blue')
+  assert.equal(groupNodes().length, 1)
+  assert.ok(render().some(node => node.children.includes('已选 0 / 22')))
+  filter('')
   all()
   assert.ok(render().some(node => node.children.includes('已选 123 / 123')))
   button('未归档').onClick()
@@ -629,6 +652,10 @@ test('the native context menu captures the clicked session and waits for user co
   const react = { createElement: (tag, props) => ({ tag, props }), useState: v => [v], useLayoutEffect() {} }
   runInNewContext(source, {
     window: { __ModuleLoader__: { load: m => { plugin = m.factory(() => react) } } },
+    document: { querySelectorAll: () => [{
+      textContent: '永久删除会话', getClientRects: () => [{}],
+      getBoundingClientRect: () => ({ left: 160, top: 420, bottom: 452, width: 200, height: 32 }),
+    }] },
     fetch: () => { calls++ },
   })
   plugin.apply({
@@ -646,7 +673,29 @@ test('the native context menu captures the clicked session and waits for user co
   const el = overlay()
   const modal = el.tag(el.props)
   assert.equal(modal.props.target.sessionId, 'chosen')
+  assert.equal(modal.props.target.anchor.left, 160)
+  assert.equal(modal.props.target.anchor.bottom, 452)
   assert.equal(calls, 0)
+})
+
+test('compact delete follows the menu, flips above it, stays on-screen and dismisses without deleting', () => {
+  const dialog = { style: {}, offsetHeight: 140, offsetWidth: 288 }
+  const api = client({}, { useRef: () => ({}), useMemo: fn => fn(), useLayoutEffect() {}, useEffect() {} })
+  const target = { sessionId: 'x', displayTitle: 'My session', anchor: { left: 160, top: 420, bottom: 452 } }
+  api.placeConfirmation(dialog, target.anchor, 1100, 800)
+  assert.deepEqual(dialog.style, { left: '160px', top: '458px' })
+  api.placeConfirmation(dialog, target.anchor, 400, 500)
+  assert.deepEqual(dialog.style, { left: '102px', top: '274px' })
+  api.placeConfirmation(dialog, { left: -10, top: 0, bottom: 30 }, 320, 160)
+  assert.deepEqual(dialog.style, { left: '10px', top: '10px' })
+  api.showManager(target)
+  const tree = nodes(api.ManagerDialog({ target, t: api.COPY.zh }))
+  const card = tree.find(node => node.tag === 'dialog')
+  assert.ok(card.props.className.includes('dgs-quick'))
+  assert.ok(tree.some(node => node.children.includes(target.displayTitle)))
+  assert.ok(!tree.some(node => node.props?.className === 'dgs-manage-list'))
+  card.props.onClick({ target: dialog, currentTarget: dialog })
+  assert.equal(api.store.get().manager, undefined)
 })
 
 test('loadThrough handles a pending prepend, skips loaded history and reports a soft failure', async () => {
