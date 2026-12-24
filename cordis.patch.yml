@@ -1,5 +1,5 @@
-# One host row owns the search service, its derived index, and the read-only
-# HTTP routes the Client half calls. The Client module resolves through the
+# One host row owns search, its derived index and session management.
+# The Client module resolves through the
 # package's `dsh.client` export and registers its sidebar entry + overlay.
 - insert:
     - id: global-search

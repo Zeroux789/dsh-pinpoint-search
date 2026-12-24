@@ -19,7 +19,7 @@ Since 0.2.0, session search goes beyond finding the right session: ranked result
 
 The shipped session index uses FTS5's `unicode61` tokenizer, which folds a whole run of CJK ideographs into **one token**. `全局搜索会话内容` is indexed as a single term, so a query for `会话` never matches.
 
-This plugin uses only the official **read APIs** (`listSessions` / `readSession` / `readTitleSnapshots`) and builds its own derived index, matching literal substrings so Chinese queries work. The shipped `session-query-sqlite` row stays at `openAt: never` — nothing is enabled or reconfigured.
+Search builds a derived index from the official read APIs (`listSessions` / `readSession` / `readTitleSnapshots`) and matches literal substrings. The shipped `session-query-sqlite` row stays at `openAt: never`.
 
 It also collects the things you know exist but cannot quite name — memories, skills, scheduled tasks, workspaces, plugins, config items — into the same surface.
 
@@ -81,7 +81,13 @@ Restart DSH. The icon shows up in the top-left icon rail, next to Plugins and Sc
 
 - Search includes session titles. Space-separated terms must appear together in one searchable field or file body. Exact phrases get priority.
 - Each group starts with up to 12 items. Select a group and use Load more for up to 40 further matches at a time. After three minutes or a new search, loading more refreshes the results.
-- Archived sessions open in a read-only preview. Only **Restore and jump** or **Restore and open** changes their archive status. Common secret fields are masked in plugin configuration. File contents and chat messages may still contain sensitive text.
+- Archived sessions open in a read-only preview. Common secret fields are masked in plugin configuration. File contents and chat messages may still contain sensitive text.
+
+### Manage sessions
+
+Open **Manage sessions** from the top right of Search. Filter by archive state, title, directory or ID. Select all includes every filtered row. Changing filters clears the selection. Archive and restore apply to eligible selected sessions.
+
+Permanent deletion is also available from a sidebar session's context menu. **Deletion cannot be undone.** For a batch, type the count to confirm. The deletion adapter targets local DSH 0.3.0-rc.4 JSONL session directories and cleans associated caches and workspace references. It leaves project files and unselected children alone and skips busy, locked or unverifiable sessions.
 
 | Action | Effect |
 |---|---|

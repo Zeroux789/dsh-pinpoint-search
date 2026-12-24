@@ -175,13 +175,14 @@ test('exact filename after 24 body matches wins, multi-word file terms must all 
   assert.equal((await readPreview(roots, join(dir, 'target.txt'), 2)).text, '西瓜\n…')
 })
 
-test('host serves every match once across pages and expires old result sets', async t => {
+test('host pages all matches and invalidates snapshots and previews after session management', async t => {
   const dir = await temp(t)
   const old = process.env.DSH_HOME
   process.env.DSH_HOME = dir
   t.after(() => { if (old === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = old })
   const routes = new Map()
+  const archivedSessionIds = []
   const records = Array.from({ length: 95 }, (_, i) => ({ header: { id: String(i) } }))
   await mkdir(join(dir, 'memory'))
   await apply({
@@ -191,11 +192,16 @@ test('host serves every match once across pages and expires old result sets', as
       { data: { content: '分页测试'.repeat(43) }, type: 'user/message', seq: 1 },
       { data: { message: { content: '分页工具' } }, type: 'tool/result', seq: 2 },
     ] }) },
-    workspaceRegistry: { list: () => [{ id: 'demo', title: 'Demo', path: dir }] },
+    workspaceRegistry: {
+      list: () => [{ id: 'demo', title: 'Demo', path: dir }],
+      archivedSessionIds,
+      archiveSession: id => archivedSessionIds.push(id),
+    },
   })
   async function call(path, body) {
     const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), {
-      socket: { remoteAddress: '127.0.0.1' }, method: 'POST', headers: { 'x-dsh-global-search': '1' },
+      socket: { remoteAddress: '127.0.0.1' }, method: 'POST',
+      headers: { 'x-dsh-global-search': '1', 'content-type': 'application/json' },
     })
     let result
     await routes.get(path)(req, { writeHead(code) { assert.equal(code, 200) }, end(data) { result = JSON.parse(data) } })
@@ -250,4 +256,15 @@ test('host serves every match once across pages and expires old result sets', as
   assert.deepEqual(resumed.sessions, all.slice(0, 92))
   const tail = await call('query', { ...next, snapshot: resumed.snapshot, offset: 92 })
   assert.deepEqual(tail.rows, all.slice(92))
+  const list = await call('manage', { action: 'list' })
+  assert.equal(list.rows.length, 95)
+  const before = await call('detail', matchRequest)
+  const selected = first.sessions[0].sessionId
+  const archived = await call('manage', { action: 'archive', ticket: list.ticket, ids: [selected] })
+  assert.deepEqual(archived.failed, [])
+  assert.deepEqual(archivedSessionIds, [selected])
+  assert.equal((await call('query', { ...next, snapshot: resumed.snapshot })).expired, true)
+  assert.notEqual((await call('detail', { ...matchRequest, token: before.token })).token, before.token)
+  const refreshed = await call('query', { query: '分页', kinds: ['sessions'], filters: { archived: 'yes' } })
+  assert.deepEqual(refreshed.sessions.map(row => row.sessionId), [selected])
 })

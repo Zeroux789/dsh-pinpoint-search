@@ -565,13 +565,89 @@ function client(extra = {}, hooks = {}) {
     })) } } },
     AbortController, setTimeout, clearTimeout, ...extra,
   }
-  runInNewContext(source.replace('    // ---------- rendering ----------',
+  runInNewContext(source.replace('    function SidebarGlyph({ size }) {',
     `    return { ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
         loadMore, switchTab, hostFilters, restoredCursor, searchCurrentSession, centerMatch, mainFlow, store,
-        activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, COPY,
-        mount: id => { mountedSession = id } }`), mock)
+        activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, ManagerDialog, showManager, COPY,
+        mount: id => { mountedSession = id } }; function SidebarGlyph({ size }) {`), mock)
   return api
 }
+
+test('manager selects all filtered sessions across pages, clears hidden selections and validates the delete count', async () => {
+  const rows = Array.from({ length: 123 }, (_, i) => ({
+    id: 's' + i, title: 'Example ' + i, archived: i >= 100, cwd: i === 0 ? 'work/other' : 'work/demo',
+  }))
+  const calls = []
+  const values = []
+  let cursor = 0, mount
+  const api = client({ fetch: async (url, opts) => {
+    const body = JSON.parse(opts.body)
+    calls.push(body)
+    return response(body.action === 'list' ? { ok: true, rows, ticket: 'test' }
+      : { ok: true, failed: [], removed: body.ids, warnings: [] })
+  } }, {
+    useState(value) {
+      const index = cursor++
+      if (index >= values.length) values[index] = value
+      return [values[index], next => { values[index] = typeof next === 'function' ? next(values[index]) : next }]
+    },
+    useRef: () => ({}), useMemo: fn => fn(), useLayoutEffect() {}, useEffect: fn => { mount = fn },
+  })
+  const render = () => {
+    cursor = 0
+    return nodes(api.ManagerDialog({ target: {}, t: api.COPY.zh }))
+  }
+  const button = label => render().find(node => node.tag === 'button' && node.children.includes(label)).props
+  const all = () => render().find(node => node.props?.type === 'checkbox').props.onChange()
+  render()
+  mount()
+  await new Promise(resolve => setImmediate(resolve))
+  all()
+  assert.ok(render().some(node => node.children.includes('已选 123 / 123')))
+  button('未归档').onClick()
+  assert.ok(render().some(node => node.children.includes('已选 0 / 100')))
+  render().find(node => node.props?.className === 'dgs-input').props.onChange({ target: { value: 'DEMO' } })
+  all()
+  assert.equal(button('恢复').disabled, true)
+  button('永久删除').onClick({ detail: 1 })
+  assert.equal(button('永久删除').disabled, true)
+  const input = render().find(node => node.props?.inputMode === 'numeric')
+  input.props.onChange({ target: { value: '98' } })
+  assert.equal(button('永久删除').disabled, true)
+  input.props.onChange({ target: { value: '99' } })
+  assert.equal(button('永久删除').disabled, false)
+  button('永久删除').onClick({ detail: 1 })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls[1].ids, rows.slice(1, 100).map(row => row.id))
+  assert.equal(calls[1].confirmed, 99)
+  assert.equal(calls[1].ticket, 'test')
+})
+
+test('the native context menu captures the clicked session and waits for user confirmation', () => {
+  const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  let plugin, menu, overlay, calls = 0
+  const react = { createElement: (tag, props) => ({ tag, props }), useState: v => [v], useLayoutEffect() {} }
+  runInNewContext(source, {
+    window: { __ModuleLoader__: { load: m => { plugin = m.factory(() => react) } } },
+    fetch: () => { calls++ },
+  })
+  plugin.apply({
+    locale: { getSnapshot: () => ({ active: 'zh' }) },
+    slots: { inject: (_, register) => register(), register: (slot, render) => {
+      if (slot.id === 'global-search.manage') overlay = render
+    } },
+    contextMenus: { register: m => { menu = m } }, effect: fn => fn(),
+  })
+  assert.equal(menu.target, 'session')
+  const [action] = menu.resolve({ sessionId: 'chosen', displayTitle: 'demo' })
+  assert.equal(action.label, '永久删除会话')
+  assert.equal(action.danger, true)
+  action.run()
+  const el = overlay()
+  const modal = el.tag(el.props)
+  assert.equal(modal.props.target.sessionId, 'chosen')
+  assert.equal(calls, 0)
+})
 
 test('loadThrough handles a pending prepend, skips loaded history and reports a soft failure', async () => {
   const { ensureLoaded } = client()
