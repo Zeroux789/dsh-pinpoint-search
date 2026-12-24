@@ -655,6 +655,9 @@ test('workspace groups select beyond visible rows and retain selections across f
   button('永久删除').onClick({ detail: 1 })
   assert.equal(button('永久删除').disabled, true)
   const input = render().find(node => node.props?.inputMode === 'numeric')
+  assert.equal(input.props.placeholder, '请只输入数字 99，再点击「永久删除」')
+  input.props.onChange({ target: { value: '99确认删除' } })
+  assert.equal(button('永久删除').disabled, true)
   input.props.onChange({ target: { value: '98' } })
   assert.equal(button('永久删除').disabled, true)
   input.props.onChange({ target: { value: '99' } })
@@ -666,9 +669,10 @@ test('workspace groups select beyond visible rows and retain selections across f
   assert.equal(calls[1].ticket, 'test')
 })
 
-test('the native context menu captures the clicked session and waits for user confirmation', () => {
+function nativeMenus() {
   const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
-  let plugin, menu, overlay, calls = 0
+  let plugin, overlay
+  const menus = {}, calls = []
   const react = { createElement: (tag, props) => ({ tag, props }), useState: v => [v], useLayoutEffect() {} }
   runInNewContext(source, {
     window: { __ModuleLoader__: { load: m => { plugin = m.factory(() => react) } } },
@@ -676,15 +680,44 @@ test('the native context menu captures the clicked session and waits for user co
       textContent: '永久删除会话', getClientRects: () => [{}],
       getBoundingClientRect: () => ({ left: 160, top: 420, bottom: 452, width: 200, height: 32 }),
     }] },
-    fetch: () => { calls++ },
+    fetch: async (_, opts) => { calls.push(JSON.parse(opts.body)); return response({ ok: true, rows: [] }) },
   })
   plugin.apply({
     locale: { getSnapshot: () => ({ active: 'zh' }) },
     slots: { inject: (_, register) => register(), register: (slot, render) => {
       if (slot.id === 'global-search.manage') overlay = render
     } },
-    contextMenus: { register: m => { menu = m } }, effect: fn => fn(),
+    contextMenus: { register: menu => { menus[menu.target] = menu } }, effect: fn => fn(),
   })
+  return { menus, overlay, calls }
+}
+
+test('workspace context menu opens management scoped by id and keeps that scope on refresh', async () => {
+  const { menus, overlay, calls } = nativeMenus()
+  assert.equal(menus.workspace.resolve({}).length, 0)
+  const [action] = menus.workspace.resolve({ workspaceId: 'ws-2', displayTitle: 'Demo' })
+  assert.equal(action.label, '会话管理')
+  action.run()
+  const el = overlay()
+  const { target } = el.tag(el.props).props
+  assert.equal(target.workspaceId, 'ws-2')
+  assert.equal(target.sessionId, undefined)
+  assert.equal(calls.length, 0)
+  let mount
+  const api = client({ fetch: async (_, opts) => {
+    calls.push(JSON.parse(opts.body))
+    return response({ ok: true, rows: [] })
+  } }, { useMemo: fn => fn(), useRef: () => ({}), useLayoutEffect() {}, useEffect: fn => { mount = fn } })
+  const tree = nodes(api.ManagerDialog({ target, t: api.COPY.zh }))
+  assert.ok(tree.some(node => node.children.includes('会话管理 · Demo')))
+  mount()
+  await new Promise(resolve => setImmediate(resolve))
+  await tree.find(node => node.children.includes('刷新')).props.onClick()
+  assert.deepEqual(calls, Array(2).fill({ action: 'list', workspaceId: 'ws-2' }))
+})
+
+test('the native context menu captures the clicked session and waits for user confirmation', () => {
+  const { menus: { session: menu }, overlay, calls } = nativeMenus()
   assert.equal(menu.target, 'session')
   const [action] = menu.resolve({ sessionId: 'chosen', displayTitle: 'demo' })
   assert.equal(action.label, '永久删除会话')
@@ -695,7 +728,7 @@ test('the native context menu captures the clicked session and waits for user co
   assert.equal(modal.props.target.sessionId, 'chosen')
   assert.equal(modal.props.target.anchor.left, 160)
   assert.equal(modal.props.target.anchor.bottom, 452)
-  assert.equal(calls, 0)
+  assert.equal(calls.length, 0)
 })
 
 test('compact delete follows the menu, flips above it, stays on-screen and dismisses without deleting', () => {

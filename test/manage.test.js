@@ -143,6 +143,23 @@ test('manager uses registered workspace membership before the closest path and k
   assert.deepEqual(list.rows.map(row => row.workspaceId), ['root', 'sub', undefined, undefined])
 })
 
+test('workspace lists and tickets stay scoped even for duplicate names, nested folders and missing workspaces', async t => {
+  const { ctx, manage, headers } = await fixture(t)
+  ctx.workspaceRegistry.list = () => [
+    { id: 'root', title: 'Demo', path: '/work', sessionIds: ['one'] },
+    { id: 'sub', title: 'Demo', path: '/work/src', sessionIds: ['old'] },
+  ]
+  headers.get('one').cwd = '/work/src'
+  headers.get('live').cwd = '/work/src/lib'
+  const list = await manage({ action: 'list', workspaceId: 'sub' })
+  assert.deepEqual(list.rows.map(row => row.id), ['old', 'live'])
+  assert.deepEqual(list.workspaces.map(space => space.id), ['sub'])
+  await assert.rejects(manage({ action: 'delete', ids: ['one'], confirmed: 1, ticket: list.ticket }), /invalid/)
+  const missing = await manage({ action: 'list', workspaceId: 'gone' })
+  assert.deepEqual(missing.rows, [])
+  assert.deepEqual(missing.workspaces, [])
+})
+
 test('delete requires the exact list, a matching confirmation count and an unused ticket', async t => {
   const { manage, log } = await fixture(t)
   const { ticket } = await manage({ action: 'list', sessionId: 'one' })
@@ -208,6 +225,36 @@ test('a cleanup failure reports a warning, still clears search and never offers 
   assert.deepEqual(result.failed, [])
   assert.equal(f.index.sessions.has('one'), false)
   assert.equal(f.cached.has('one'), false)
+})
+
+test('a redirected DSH home permits deletion of just the selected blank session', async t => {
+  const f = await fixture(t)
+  const alias = await mkdtemp(join(tmpdir(), 'dgs-home-'))
+  t.after(() => rm(alias, { recursive: true, force: true }))
+  const home = join(alias, '.dsh')
+  await symlink(f.dir, home, 'junction')
+  const store = f.ctx.sessionPersistence
+  store.root = join(home, 'sessions')
+  store.locate = ({ id }) => ({ kind: 'jsonl', path: join(store.root, '--demo--', id, 'session.v4.jsonl.zstd') })
+  store.stat = async id => ({ header: f.headers.get(id), location: store.locate({ id }), revision: 'same' })
+  f.index.sessions.set('one', { title: '', docs: [] })
+  f.ctx.sessionQuery.listEvents = async () => []
+  const result = await f.request('delete', ['one'])
+  assert.deepEqual(result.failed, [])
+  assert.deepEqual(result.removed, ['one'])
+  await assert.rejects(lstat(f.folder('one')), { code: 'ENOENT' })
+  assert.equal(await readFile(f.log('old'), 'utf8'), 'test')
+})
+
+test('a junction inside storage cannot redirect a project even with a matching session id', async t => {
+  const f = await fixture(t)
+  const store = f.ctx.sessionPersistence
+  await symlink(join(f.root, '--demo--'), join(f.root, '--redirect--'), 'junction')
+  store.locate = ({ id }) => ({ kind: 'jsonl', path: join(f.root, '--redirect--', id, 'session.v4.jsonl.zstd') })
+  store.stat = async id => ({ header: f.headers.get(id), location: store.locate({ id }), revision: 'same' })
+  const result = await f.request('delete', ['one'])
+  assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsafe' }])
+  assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
 })
 
 test('a redirected session folder cannot remove another session', async t => {
