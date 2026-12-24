@@ -87,7 +87,7 @@ Restart DSH. The icon shows up in the top-left icon rail, next to Plugins and Sc
 
 Open **Manage sessions** from the top right of Search. Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including hidden rows. The top checkbox selects across groups. Collapsing a group keeps selections. Changing filters clears them.
 
-Untitled sessions use the first available user message as their label. Blank, untitled sessions are hidden and excluded from selection by default. Check **Show blank sessions** to include them, or enter a full session ID to find one directly.
+Untitled sessions use the first available user message as their label. Blank, untitled sessions are hidden and excluded from selection by default. Turn on **Show blank sessions** beside the archive filters to include them, or enter a full session ID to find one directly.
 
 The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion cannot be undone.** For a batch, type the count to confirm. The deletion adapter targets local DSH 0.3.0-rc.4 JSONL session directories and cleans associated caches and workspace references. It leaves project files and unselected children alone and skips busy, locked or unverifiable sessions.
 
