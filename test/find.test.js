@@ -612,7 +612,12 @@ test('workspace groups select beyond visible rows and retain selections across f
   assert.equal(blanks()['aria-checked'], false)
   const filters = render().find(node => node.props?.className === 'dgs-manage-bar')
   assert.ok(nodes(filters).some(node => node.children.includes('已归档')))
-  assert.ok(nodes(filters).some(node => node.props?.role === 'switch'))
+  const toggle = nodes(filters).find(node => node.props?.role === 'switch')
+  const track = nodes(toggle).find(node => node.tag === 'rect')
+  const thumb = nodes(toggle).find(node => node.tag === 'circle')
+  assert.equal(track.props.rx * 2, track.props.height)
+  assert.equal(thumb.props.cy, track.props.height / 2)
+  assert.equal(thumb.props.cy - thumb.props.r, 2)
   assert.ok(!render().some(node => node.children.includes('空白会话')))
   blanks().onClick()
   assert.equal(blanks()['aria-checked'], true)
@@ -672,7 +677,7 @@ test('workspace groups select beyond visible rows and retain selections across f
 function nativeMenus() {
   const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
   let plugin, overlay
-  const menus = {}, calls = []
+  const menus = {}, icons = {}, calls = []
   const react = { createElement: (tag, props) => ({ tag, props }), useState: v => [v], useLayoutEffect() {} }
   runInNewContext(source, {
     window: { __ModuleLoader__: { load: m => { plugin = m.factory(() => react) } } },
@@ -686,11 +691,29 @@ function nativeMenus() {
     locale: { getSnapshot: () => ({ active: 'zh' }) },
     slots: { inject: (_, register) => register(), register: (slot, render) => {
       if (slot.id === 'global-search.manage') overlay = render
+      if (slot.name === 'contextMenu.icon') icons[slot.key] = render
     } },
     contextMenus: { register: menu => { menus[menu.target] = menu } }, effect: fn => fn(),
   })
-  return { menus, overlay, calls }
+  return { menus, icons, overlay, calls }
 }
+
+test('the Search header and both context menus share the same session management icon', () => {
+  const api = client({}, {
+    useRef: current => ({ current }), useMemo: fn => fn(), useCallback: fn => fn,
+    useLayoutEffect() {}, useEffect() {},
+  })
+  const tree = nodes(api.SearchChrome({ state: api.store.get(), ctx: {}, t: api.COPY.zh }))
+  const button = tree.find(node => node.tag === 'button' && node.children.includes('会话管理'))
+  const headerIcon = button.children[0].tag()
+  const { menus, icons } = nativeMenus()
+  for (const menu of [menus.workspace, menus.session]) {
+    const [action] = menu.resolve({ sessionId: 'demo' })
+    const menuIcon = icons[action.icon.key]()
+    assert.equal(menuIcon.tag.name, headerIcon.tag.name)
+    assert.equal(menuIcon.props.size, headerIcon.props.size)
+  }
+})
 
 for (const kind of ['workspace', 'session']) test(kind + ' menu opens all sessions and refreshes without a filter', async () => {
   const { menus, overlay, calls } = nativeMenus()
