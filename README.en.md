@@ -89,6 +89,8 @@ Open **Manage sessions** from the top right of Search or by right-clicking a wor
 
 Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including collapsed rows. The top checkbox selects all matches within the current scope. Collapsing a group keeps selections. Changing filters clears them.
 
+Subagent sessions start collapsed under their parent. Click the subagent count to expand them. Selecting a parent selects only that session. Selecting a workspace includes all matching subagents, even when collapsed. If the parent was deleted or filtered out, the subagent appears separately.
+
 Untitled sessions use the first available user message as their label. Blank, untitled sessions are hidden and excluded from selection by default. Turn on **Show blank sessions** beside the archive filters to include them, or enter a full session ID to find one directly.
 
 The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion cannot be undone.** For a batch of three sessions, for example, type only `3` and click **Delete permanently**.

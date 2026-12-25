@@ -85,6 +85,7 @@ test('manager lists both states and partial archive / restore affects only the s
   const { manage, request, busy, archived } = await fixture(t)
   const { rows } = await manage({ action: 'list' })
   assert.equal(rows.length, 4)
+  assert.equal(rows.find(row => row.id === 'child').parentSession, 'one')
   assert.deepEqual(rows.filter(row => row.archived).map(row => row.id), ['old'])
   busy.add('live')
   const result = await request('archive', ['live', 'one'])

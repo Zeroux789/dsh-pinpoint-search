@@ -573,15 +573,7 @@ function client(extra = {}, hooks = {}) {
   return api
 }
 
-test('workspace groups select beyond visible rows and retain selections across folds, never across filters', async () => {
-  const rows = Array.from({ length: 123 }, (_, i) => ({
-    id: 's' + i, title: 'Example ' + i, archived: i >= 100, cwd: i === 0 ? 'work/other' : 'work/demo',
-    workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
-  }))
-  const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
-  rows[1].origin = 'subagent'
-  const blank = { id: 'session-00000000-1111-2222-3333-444444444444', blank: true, archived: false, cwd: 'work/demo' }
-  rows.push(blank)
+async function mountedManager(rows, workspaces = []) {
   const calls = []
   const values = []
   let cursor = 0, mount
@@ -608,6 +600,78 @@ test('workspace groups select beyond visible rows and retain selections across f
   mount()
   await new Promise(resolve => setImmediate(resolve))
   const groupNodes = () => render().filter(node => node.props?.className === 'dgs-workspace')
+  return { render, button, all, groupNodes, calls }
+}
+
+test('subagents fold under their parents, survive filtering and are selected independently', async () => {
+  const { render, button, all, calls } = await mountedManager([
+    { id: 'g', title: 'Grandchild', origin: 'subagent', parentSession: 'c', archived: true },
+    { id: 'c', title: 'Child', origin: 'subagent', parentSession: 'p' },
+    { id: 'p', title: 'Parent' },
+    { id: 'o', title: 'Orphan', origin: 'subagent', parentSession: 'missing' },
+    { id: 's', title: 'Side', origin: 'side', parentSession: 'p' },
+  ])
+  const titles = () => render().filter(n => n.tag === 'strong').map(n => n.children[0])
+  const toggle = () => render().find(n => n.props?.className === 'dgs-subagent-toggle').props
+  const filter = value => render().find(n => n.props?.className === 'dgs-input').props.onChange({ target: { value } })
+  assert.deepEqual(titles(), ['Parent', 'Orphan', 'Side'])
+  assert.equal(toggle()['aria-expanded'], false)
+  button('子代理 2').onClick()
+  assert.deepEqual(titles(), ['Parent', 'Child', 'Orphan', 'Side'])
+  button('子代理 1').onClick()
+  assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild', 'Orphan', 'Side'])
+  const rows = () => render().filter(n => n.props?.className === 'dgs-manage-row')
+  rows()[0].children[0].props.onChange()
+  assert.equal(rows()[1].children[0].props.checked, false)
+  rows()[2].children[0].props.onChange()
+  toggle().onClick()
+  assert.equal(button('子代理 1/2')['aria-expanded'], false)
+  button('永久删除').onClick({ detail: 1 })
+  assert.deepEqual(titles(), ['Grandchild', 'Parent'])
+  button('取消').onClick()
+  all()
+  assert.ok(render().some(n => n.children.includes('已选 5 / 5')))
+  button('永久删除').onClick({ detail: 1 })
+  assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild', 'Orphan', 'Side'])
+  button('取消').onClick()
+  filter('Grandchild')
+  assert.deepEqual(titles(), ['Grandchild'])
+  assert.ok(render().some(n => n.children.includes('子代理 · 父会话 · Child')))
+  filter('')
+  button('已归档').onClick()
+  assert.deepEqual(titles(), ['Grandchild'])
+  all()
+  button('恢复').onClick()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls[1].ids, ['g'])
+})
+
+test('pagination keeps subagents with their parents and cyclic links cannot hide sessions', async () => {
+  const { render, button } = await mountedManager([
+    { id: 'child', title: 'Child', origin: 'subagent', parentSession: 's20' },
+    ...Array.from({ length: 21 }, (_, i) => ({ id: 's' + i, title: 'Session ' + i, workspaceId: 'w' })),
+    { id: 'a', title: 'A', origin: 'subagent', parentSession: 'b', workspaceId: 'w' },
+    { id: 'b', title: 'B', origin: 'subagent', parentSession: 'a', workspaceId: 'w' },
+  ], [{ id: 'w', title: 'Workspace' }])
+  const titles = () => render().filter(n => n.tag === 'strong').map(n => n.children[0])
+  assert.equal(titles().length, 20)
+  assert.equal(titles().includes('Child'), false)
+  button('加载更多（顶层会话 20 / 22）').onClick()
+  assert.equal(titles().length, 22)
+  for (const toggle of render().filter(n => n.props?.className === 'dgs-subagent-toggle')) toggle.props.onClick()
+  assert.deepEqual(titles().slice(20), ['Session 20', 'Child', 'B', 'A'])
+})
+
+test('workspace groups select beyond visible rows and retain selections across folds, never across filters', async () => {
+  const rows = Array.from({ length: 123 }, (_, i) => ({
+    id: 's' + i, title: 'Example ' + i, archived: i >= 100, cwd: i === 0 ? 'work/other' : 'work/demo',
+    workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
+  }))
+  const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
+  rows[1].origin = 'subagent'
+  const blank = { id: 'session-00000000-1111-2222-3333-444444444444', blank: true, archived: false, cwd: 'work/demo' }
+  rows.push(blank)
+  const { render, button, all, groupNodes, calls } = await mountedManager(rows, workspaces)
   const blanks = () => button('显示空白会话（1）')
   assert.equal(blanks().role, 'switch')
   assert.equal(blanks()['aria-checked'], false)
@@ -751,7 +815,11 @@ test('the GitHub link next to the search title opens the plugin repository outsi
     assert.equal(link.tag, 'a')
     assert.ok(link.props.className.split(' ').includes('dgs-btn'))
     assert.ok(link.props.className.split(' ').includes('dgs-btn-sm'))
-    assert.ok(nodes(link).some(node => node.tag === 'span' && node.children.includes('GitHub')))
+    assert.equal(link.children.length, 1)
+    const icon = link.children[0].tag()
+    assert.equal(icon.tag, 'svg')
+    assert.equal(icon.props.width, 20)
+    assert.equal(icon.props.fill, 'currentColor')
     assert.equal(link.props.href, pkg.repository.url.replace(/^git\+|\.git$/g, ''))
     assert.equal(link.props.target, '_blank')
     assert.equal(link.props.rel, 'noopener noreferrer')
