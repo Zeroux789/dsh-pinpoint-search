@@ -734,7 +734,9 @@ for (const kind of ['workspace', 'session']) test(kind + ' menu opens all sessio
   assert.ok(tree.some(node => node.children.includes('会话管理')))
   mount()
   await new Promise(resolve => setImmediate(resolve))
-  await tree.find(node => node.children.includes('刷新')).props.onClick()
+  const refresh = tree.find(node => node.children.includes('刷新'))
+  assert.ok(nodes(refresh).some(node => node.tag === 'use' && node.props.href === '#dsw-icon-refresh-outline-regular'))
+  await refresh.props.onClick()
   assert.deepEqual(calls, [{ action: 'list' }, { action: 'list' }])
 })
 
