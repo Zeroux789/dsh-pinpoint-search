@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { Catalog } from '../lib/catalog.js'
 import { SessionIndex } from '../lib/session-index.js'
-import { collectMatches, findSession } from '../lib/session-find.js'
+import { collectMatches, findSession, findExcerpt, matchPage } from '../lib/session-find.js'
 import { readPreview, searchFiles } from '../lib/file-search.js'
 import { buildSnippet, parseQuery, scoreText } from '../lib/text.js'
 import { apply } from '../lib/index.js'
@@ -55,6 +55,58 @@ test('restore and re-archive are reflected in searches and file references befor
     assert.equal(idx.search('a.txt').sessions[0].archived, archived)
     assert.equal(idx.sessionsMentioning('a.txt')[0].archived, archived)
   }
+})
+
+test('workspace filter and labels respect explicit ownership and the nearest nested fallback', () => {
+  const idx = new SessionIndex({ workspaceRegistry: { list: () => [
+    { id: 'root', path: 'D:/work/', sessionIds: ['explicit'] },
+    { id: 'child', path: 'D:/work/pkg/', sessionIds: ['linked'] },
+  ] } })
+  for (const [id, cwd] of [['explicit', 'D:/work/pkg'], ['nested', 'D:\\work\\pkg\\lib'], ['linked', 'D:/elsewhere'], ['unassigned', 'D:/workshop']]) {
+    idx.sessions.set(id, { id, header: { cwd }, title: 'demo', docs: [] })
+  }
+  const search = workspaceId => idx.search('demo', { filters: { workspaceId } }).sessions
+  assert.deepEqual(search('root').map(row => row.sessionId), ['explicit'])
+  assert.deepEqual(search('child').map(row => row.sessionId), ['nested', 'linked'])
+  assert.ok(search('child').every(row => row.workspace.id === 'child'))
+  assert.equal(search('missing').length, 0)
+  assert.equal(search().length, 4)
+})
+
+test('expanded Unicode lowercase maps back to original titles, text, tool previews and excerpts', async () => {
+  const text = 'İ 😀 ABC! İ ABC?'
+  const events = [
+    { seq: 1, type: 'user/message', data: { content: text } },
+    { seq: 2, type: 'tool/result', data: { message: { content: text } } },
+  ]
+  const api = { readSession: async () => ({ events }), readEvent: async () => ({ target: events[0] }) }
+  const idx = new SessionIndex({ sessionQuery: api })
+  idx.writeCache = async () => {}
+  await idx.buildOne({ header: { id: 'test' } }, '1')
+  idx.sessions.get('test').title = text
+  const hit = idx.search('abc').sessions[0]
+  const highlighted = (text, ranges) => ranges.map(([a, b]) => text.slice(a, b))
+  assert.deepEqual(highlighted(hit.title, hit.titleRanges), ['ABC', 'ABC'])
+  assert.deepEqual(highlighted(hit.snippet, hit.ranges), ['ABC', 'ABC'])
+  const snapshot = await collectMatches(api, 'test', 'abc')
+  for (const scope of ['chat', 'other']) {
+    const page = matchPage(snapshot, scope)
+    assert.deepEqual(page.items.map(row => highlighted(row.text, row.ranges)[0]), ['ABC', 'ABC'])
+  }
+  const excerpt = await findExcerpt(api, 'test', 'abc', 1, 1)
+  assert.deepEqual(highlighted(excerpt.text, excerpt.ranges), ['ABC'])
+  const partial = matchPage(await collectMatches(api, 'test', 'i')).items[0]
+  assert.deepEqual(highlighted(partial.text, partial.ranges), ['İ'])
+})
+
+test('Unicode case expansion does not move filename or content hits onto the next line', async t => {
+  const dir = await temp(t)
+  await writeFile(join(dir, 'İ ABC.txt'), 'İİİİABC\nsecond')
+  await writeFile(join(dir, 'İ ABC.md'), 'ignored')
+  const { files } = await searchFiles([{ id: 'ws', path: dir }], 'abc')
+  assert.equal(files.length, 2)
+  for (const file of files) assert.equal(file.snippet.slice(...file.ranges[0]), 'ABC')
+  assert.equal(files.find(file => file.matchIn === 'content').line, 1)
 })
 
 test('rename with unchanged message revision, including beyond the first batch', async () => {

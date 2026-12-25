@@ -41,7 +41,7 @@ This happens in the background right after the plugin loads (about 1–2 s) and 
 - Search includes session titles. Space-separated terms must appear together in one searchable field or file body. Exact phrases get priority.
 - Each group starts with up to 12 items. Select a group and use Load more for up to 40 further matches at a time. After three minutes or a new search, loading more refreshes the results.
 - Archived sessions open in a read-only preview. Common secret fields are masked in plugin configuration. File contents and chat messages may still contain sensitive text.
-- Manage sessions across workspaces from the top right of Search. Archive and restore use the workspace service. Permanent deletion from this panel or the sidebar context menu relies on 0.3.0-rc.4 internals and requires a verified local JSONL directory and write lock. It cannot be undone. Unselected children are retained.
+- Manage sessions across workspaces from the top right of Search. Archive and restore use the workspace service. Permanent deletion from this panel or the sidebar context menu relies on 0.3.0-rc.5 internals and requires a verified local JSONL revision, directory and write lock. It cannot be undone. Unselected children are retained. Deleting a subagent session may leave a broken link in its parent.
 
 - **Top-left global icon list** (the row that holds Plugins and Scheduled tasks): the icon opens the search page in the main area. The **Back** button stays visible above the scrolling list, next to the result counts or detail title. Hover to see the destination. The `×` inside the search field only clears the keywords.
 - Re-entering the page keeps the last keywords, tab, results, and scroll position.

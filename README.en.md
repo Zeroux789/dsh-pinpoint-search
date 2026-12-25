@@ -93,7 +93,11 @@ Untitled sessions use the first available user message as their label. Blank, un
 
 The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion cannot be undone.** For a batch of three sessions, for example, type only `3` and click **Delete permanently**.
 
-The deletion adapter targets local DSH 0.3.0-rc.4 JSONL session directories and cleans associated caches and workspace references. It leaves project files and unselected children alone and skips busy, locked or unverifiable sessions.
+The deletion adapter targets local DSH 0.3.0-rc.5 JSONL storage. Sessions changed since the list loaded are skipped. Refresh and review them again. Busy, locked or unverifiable sessions are also skipped. On Windows, a redirected DSH home requires write locks on both the configured and physical paths.
+
+Deletion removes the selected session directories and cleans associated caches and workspace references. Project files and unselected children are retained. **Deleting a subagent session may leave a broken link in its parent.** The plugin leaves the parent log intact. Archive the session to keep its record.
+
+Search and management use DSH's registered workspace membership first. Unassigned sessions fall back to the deepest containing workspace. Refresh in the manager rereads session titles.
 
 | Action | Effect |
 |---|---|

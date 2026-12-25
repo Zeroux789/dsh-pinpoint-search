@@ -579,6 +579,7 @@ test('workspace groups select beyond visible rows and retain selections across f
     workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
   }))
   const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
+  rows[1].origin = 'subagent'
   const blank = { id: 'session-00000000-1111-2222-3333-444444444444', blank: true, archived: false, cwd: 'work/demo' }
   rows.push(blank)
   const calls = []
@@ -658,6 +659,7 @@ test('workspace groups select beyond visible rows and retain selections across f
   all()
   assert.equal(button('恢复').disabled, true)
   button('永久删除').onClick({ detail: 1 })
+  assert.ok(render().some(node => node.children.includes('删除子代理会话后，父会话中可能保留无法打开的入口。')))
   assert.equal(button('永久删除').disabled, true)
   const input = render().find(node => node.props?.inputMode === 'numeric')
   assert.equal(input.props.placeholder, '请只输入数字 99，再点击「永久删除」')
@@ -672,6 +674,43 @@ test('workspace groups select beyond visible rows and retain selections across f
   assert.deepEqual(calls[1].ids, rows.slice(1, 100).map(row => row.id))
   assert.equal(calls[1].confirmed, 99)
   assert.equal(calls[1].ticket, 'test')
+})
+
+test('failed quick deletion refreshes DSH and displays the newly loaded title and subagent warning', async () => {
+  const events = []
+  const values = []
+  let cursor = 0, mount
+  let pulling = true
+  const ctx = { sessions: {
+    list: { getSnapshot: () => ({ state: pulling ? 'loading' : 'idle' }) },
+    async refresh() { events.push(pulling ? 'inflight' : 'refresh'); pulling = false },
+  } }
+  const api = client({ fetch: async (_, opts) => {
+    const body = JSON.parse(opts.body)
+    events.push(body.action)
+    if (body.action === 'delete') return response({ ok: true, failed: [{ id: 'x', reason: 'occupied' }], removed: [], warnings: [] })
+    return response({ ok: true, rows: [{ id: 'x', origin: 'subagent', title: 'Fresh title' }], ticket: 'ticket' })
+  } }, {
+    useState(value) {
+      const i = cursor++
+      if (i >= values.length) values[i] = value
+      return [values[i], next => { values[i] = typeof next === 'function' ? next(values[i]) : next }]
+    },
+    useRef: () => ({}), useMemo: fn => fn(), useLayoutEffect() {}, useEffect: fn => { mount = fn },
+  })
+  const render = () => {
+    cursor = 0
+    return nodes(api.ManagerDialog({ ctx, target: { sessionId: 'x', displayTitle: 'Stale' }, t: api.COPY.zh }))
+  }
+  render()
+  mount()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(render().some(node => node.children.includes('Fresh title')))
+  assert.ok(render().some(node => node.children.includes('删除子代理会话后，父会话中可能保留无法打开的入口。')))
+  render().find(node => node.tag === 'button' && node.children.includes('永久删除')).props.onClick({ detail: 1 })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(events, ['list', 'delete', 'inflight', 'refresh', 'list'])
+  assert.ok(render().some(node => node.props?.role === 'status' && node.children[0].includes('占用')))
 })
 
 function nativeMenus() {
@@ -760,7 +799,7 @@ for (const kind of ['workspace', 'session']) test(kind + ' menu opens all sessio
   const refresh = tree.find(node => node.children.includes('刷新'))
   assert.ok(nodes(refresh).some(node => node.tag === 'use' && node.props.href === '#dsw-icon-refresh-outline-regular'))
   await refresh.props.onClick()
-  assert.deepEqual(calls, [{ action: 'list' }, { action: 'list' }])
+  assert.deepEqual(calls, [{ action: 'list' }, { action: 'list', refreshTitles: true }])
 })
 
 test('the native context menu captures the clicked session and waits for user confirmation', () => {
