@@ -698,6 +698,26 @@ function nativeMenus() {
   return { menus, icons, overlay, calls }
 }
 
+test('the GitHub link next to the search title opens the plugin repository outside the page', () => {
+  const api = client({}, {
+    useRef: current => ({ current }), useMemo: fn => fn(), useCallback: fn => fn,
+    useLayoutEffect() {}, useEffect() {},
+  })
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  for (const t of [api.COPY.zh, api.COPY.en]) {
+    const tree = nodes(api.SearchChrome({ state: api.store.get(), ctx: {}, t }))
+    const head = tree.find(node => node.props?.className === 'dgs-page-head')
+    const [title, link, manager] = head.children
+    assert.equal(title.tag, 'h1')
+    assert.equal(link.tag, 'a')
+    assert.equal(link.props.href, pkg.repository.url.replace(/^git\+|\.git$/g, ''))
+    assert.equal(link.props.target, '_blank')
+    assert.equal(link.props.rel, 'noopener noreferrer')
+    assert.match(link.props['aria-label'], /GitHub/)
+    assert.equal(manager.tag, 'button')
+  }
+})
+
 test('the Search header and both context menus share the same session management icon', () => {
   const api = client({}, {
     useRef: current => ({ current }), useMemo: fn => fn(), useCallback: fn => fn,
