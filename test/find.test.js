@@ -349,6 +349,40 @@ test('archived matches expand in place and only the independent restore button o
   api.stopFind()
 })
 
+test('nested subagents inherit archive filters and file previews restore the archived owner only', async () => {
+  const workspaceRegistry = { archivedSessionIds: ['p'] }
+  const index = new SessionIndex({ workspaceRegistry })
+  for (const [id, origin, parentSession] of [
+    ['p'], ['c', 'subagent', 'p'], ['g', 'subagent', 'c'], ['s', 'side', 'p'], ['r', 'rewind', 'p'],
+  ]) {
+    index.sessions.set(id, { id, title: 'demo ' + id, header: { id, origin, parentSession },
+      docs: [{ seq: 1, type: 'user/message', chat: true, text: 'report.txt' }] })
+  }
+  const ids = archived => index.search('demo', { filters: { archived } }).sessions.map(item => item.sessionId).sort()
+  assert.deepEqual(ids('yes'), ['c', 'g', 'p'])
+  assert.deepEqual(ids('no'), ['r', 's'])
+  const related = index.sessionsMentioning('report.txt').find(item => item.sessionId === 'g')
+  assert.equal(related.archived, true)
+  assert.deepEqual(related.archiveOwners, ['p'])
+  const item = index.search('demo').sessions.find(row => row.sessionId === 'g')
+  const api = client()
+  const events = []
+  const ctx = { uiWorkspace: {
+    unarchiveSession: async id => { events.push('restore ' + id) },
+    openSession: id => events.push('open ' + id),
+  } }
+  const detail = { item, result: { ok: true, kind: 'session', event: { around: [] } } }
+  const button = nodes(api.DetailPane({ detail, ctx, t: api.COPY.zh })).find(n => n.tag === 'button')
+  assert.match(button.children[0], /父会话/)
+  assert.deepEqual(events, [])
+  await button.props.onClick()
+  assert.deepEqual(events, ['restore p', 'open g'])
+  workspaceRegistry.archivedSessionIds = ['p', 'g']
+  assert.deepEqual(index.sessionsMentioning('report.txt').find(s => s.sessionId === 'g').archiveOwners, ['p', 'g'])
+  workspaceRegistry.archivedSessionIds = ['g']
+  assert.deepEqual(ids('yes'), ['g'])
+})
+
 test('archive preview survives a failed restore and going back prevents late navigation', async () => {
   const api = client()
   const t = api.COPY.zh
@@ -569,6 +603,7 @@ function client(extra = {}, hooks = {}) {
     `    return { ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
         loadMore, switchTab, hostFilters, restoredCursor, searchCurrentSession, centerMatch, mainFlow, store,
         activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, ManagerDialog, showManager, placeConfirmation, COPY,
+        syncDeletion, CopyPathButton, STYLE,
         mount: id => { mountedSession = id } }; function SidebarGlyph({ size }) {`), mock)
   return api
 }
@@ -742,6 +777,89 @@ test('workspace groups select beyond visible rows and retain selections across f
   assert.equal(calls[1].ticket, 'test')
 })
 
+test('deletion reconciles retained child views once, restores failed detachments and respects later navigation', async () => {
+  const api = client()
+  const events = []
+  const ctx = {
+    sessions: {
+      binding: id => id === 'c' ? { session: { handleRemoved: value => events.push([id, value]) } } : undefined,
+      refresh: async () => events.push('refresh'),
+      list: { getSnapshot: () => ({ state: 'idle', byId: { p: { id: 'p' } } }) },
+    },
+    uiWorkspace: { mainReference: { sessionId: 'c' },
+      clearMain() { events.push('clear'); this.mainReference = undefined },
+      openSession: id => events.push('open ' + id) },
+  }
+  await api.syncDeletion(ctx, { removed: ['c', 'gone'] }, 'c')
+  assert.deepEqual(events, [['c', true], 'clear', 'refresh'])
+  events.length = 0
+  await api.syncDeletion(ctx, { removed: [], detached: ['p'] }, 'p')
+  assert.deepEqual(events, ['refresh', 'open p'])
+  ctx.uiWorkspace.mainReference = { sessionId: 'other' }
+  events.length = 0
+  await api.syncDeletion(ctx, { removed: ['gone'], detached: ['p'] }, 'p')
+  assert.deepEqual(events, ['refresh'])
+  events.length = 0
+  ctx.layout = { panelInfo: { getSnapshot: () => ({ activePanelId: 'global-search' }) },
+    selectPanel: id => events.push(id) }
+  await api.syncDeletion(ctx, { removed: ['other'], detached: ['p'] }, 'p')
+  assert.deepEqual(events, ['clear', 'global-search', 'refresh'])
+})
+
+test('selection styles cover reading surfaces without enabling the entire preview or result row', () => {
+  const { STYLE } = client()
+  assert.match(STYLE, /\.dgs-page, \.dgs-find,[^{]+\{[^}]*user-select: none/)
+  const rules = STYLE.split('}').filter(rule => rule.includes('user-select: text')).join('}')
+  for (const selector of ['input', '.dgs-kv', '.dgs-archive-row :is(.dgs-match-text,.dgs-neighbor)',
+    '.dgs-excerpt', '.dgs-tool-text', '.dgs-pre', '.dgs-subagents .dgs-manage-text', '[role=alert]']) {
+    assert.ok(rules.includes(selector), selector)
+  }
+  assert.doesNotMatch(rules, /\.(?:dgs-row|dgs-tool-preview|dgs-archive-row|dgs-manage-row)\s*\{/)
+})
+
+test('copy path shows brief success, handles rejected or missing clipboard and ignores late writes', async () => {
+  let state = false, callback, cleanup, delay
+  const ref = { current: { request: 0 } }
+  const navigator = { clipboard: { writeText: async path => assert.equal(path, 'D:/demo') } }
+  const api = client({
+    navigator, setTimeout(fn, ms) { callback = fn; delay = ms; return 1 }, clearTimeout() {},
+  }, {
+    useState: () => [state, next => { state = next }], useRef: () => ref, useEffect: fn => { cleanup = fn() },
+  })
+  const render = () => api.CopyPathButton({ path: 'D:/demo', t: api.COPY.zh })
+  await render().props.onClick()
+  assert.equal(render().children[0], '已复制 ✓')
+  assert.equal(delay, 1500)
+  callback()
+  assert.equal(render().children[0], '复制')
+  navigator.clipboard.writeText = async () => { throw new Error('denied') }
+  await render().props.onClick()
+  assert.match(api.store.get().notice, /手动复制/)
+  navigator.clipboard = undefined
+  await render().props.onClick()
+  assert.equal(state, false)
+  let finish
+  navigator.clipboard = { writeText: () => new Promise(resolve => { finish = resolve }) }
+  const late = render().props.onClick()
+  cleanup()
+  finish()
+  await late
+  assert.equal(state, false)
+})
+
+test('cyclic records stay visible but cannot join selection or batch requests', async () => {
+  const { render, all, button, calls } = await mountedManager([
+    { id: 'wrong', title: 'Cycle', anomaly: true, origin: 'subagent' },
+    { id: 'valid', title: 'Other', archived: false },
+  ])
+  assert.ok(render().some(node => node.children.includes('关联异常 · 只读')))
+  all()
+  assert.ok(render().some(node => node.children.includes('已选 1 / 1')))
+  button('归档').onClick()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls[1].ids, ['valid'])
+})
+
 test('failed quick deletion refreshes DSH and displays the newly loaded title and subagent warning', async () => {
   const events = []
   const values = []
@@ -757,7 +875,7 @@ test('failed quick deletion refreshes DSH and displays the newly loaded title an
     if (body.action === 'delete') {
       assert.deepEqual(body.ids, ['x'])
       assert.equal(body.confirmedSubagents, 1)
-      return response({ ok: true, failed: [{ id: 'x', reason: 'occupied' }], removed: [], warnings: [] })
+      return response({ ok: true, failed: [{ id: 'x', reason: 'occupied', child: 'Worker', size: 2 }], removed: [], warnings: [] })
     }
     return response({ ok: true, rows: [{ id: 'x', title: 'Fresh title', subagents: [{ id: 'child' }] }], ticket: 'ticket' })
   } }, {
@@ -781,6 +899,7 @@ test('failed quick deletion refreshes DSH and displays the newly loaded title an
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(events, ['list', 'delete', 'inflight', 'refresh', 'list'])
   assert.ok(render().some(node => node.props?.role === 'status' && node.children[0].includes('占用')))
+  assert.ok(render().some(node => node.props?.role === 'status' && /Worker.*本组 2 个会话均未删除/.test(node.children[0])))
 })
 
 function nativeMenus() {

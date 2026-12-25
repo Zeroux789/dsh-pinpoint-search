@@ -99,6 +99,10 @@ The deletion adapter targets local DSH 0.3.0-rc.5 JSONL storage. Sessions change
 
 If the subagent list changes or any member fails verification, deletion skips the entire group. Deletion removes the session directories, associated caches and workspace references. Project files, unselected forks and side conversations are retained.
 
+The plugin stages deletions outside session storage on the same volume. After an interruption, plugin startup restores uncommitted moves and finishes committed cleanup. If another directory occupies the original path, the plugin keeps both copies and logs a warning. Sessions with cyclic parent links remain visible as read-only entries.
+
+Global Search and file references respect archived ancestors. Previewing a child leaves it archived. The restore button identifies when a parent or multiple linked sessions need restoring before the matching child opens.
+
 Search and management use DSH's registered workspace membership first. Unassigned sessions fall back to the deepest containing workspace. Refresh in the manager rereads session titles.
 
 | Action | Effect |

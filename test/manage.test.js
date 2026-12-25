@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm, readFile, lstat, realpath, symlink, rename, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createSessionManager } from '../lib/session-manager.js'
+import { createSessionManager, recoverSessionDeletions } from '../lib/session-manager.js'
+import { stageDeletion, withJournal } from '../lib/delete-journal.js'
 import { SessionIndex } from '../lib/session-index.js'
 
 async function fixture(t) {
@@ -47,6 +48,7 @@ async function fixture(t) {
         }
       },
       async acquireLease(id, cwd, path) {
+        if (id === 'dgs-delete-journal') return { release() {} }
         assert.equal(folder(id), path)
         if (locks.has(id)) throw new Error('locked')
         locks.add(id)
@@ -230,7 +232,7 @@ test('a missing list revision cannot be filled in by the delete request', async 
   f.ctx.sessionPersistence.list = () => []
   const { ticket } = await f.manage({ action: 'list' })
   const result = await f.manage({ action: 'delete', ids: ['one'], confirmed: 1, confirmedSubagents: 1, revision: 'abc', ticket })
-  assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsupported' }])
+  assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsupported', child: 'test child', size: 2 }])
   assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
 })
 
@@ -300,17 +302,18 @@ test('a busy, locked or changed descendant protects the entire group and release
   Object.assign(f.headers.get('old'), { origin: 'subagent', parentSession: 'child' })
   f.busy.add('old')
   const result = await f.request('delete', ['one', 'live'])
-  assert.deepEqual(result.failed, [{ id: 'one', reason: 'busy' }])
+  const member = { id: 'one', child: 'test old', size: 3 }
+  assert.deepEqual(result.failed, [{ ...member, reason: 'busy' }])
   assert.deepEqual(result.removed, ['live'])
   f.busy.clear()
   f.locks.add('old')
-  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ id: 'one', reason: 'locked' }])
+  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ ...member, reason: 'locked' }])
   assert.deepEqual([...f.locks], ['old'])
   f.locks.clear()
   const store = f.ctx.sessionPersistence
   const stat = store.stat.bind(store)
   store.stat = async id => id === 'old' && f.locks.has(id) ? { ...await stat(id), revision: 'changed' } : stat(id)
-  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ id: 'one', reason: 'changed' }])
+  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ ...member, reason: 'changed' }])
   assert.equal(f.locks.size, 0)
   for (const id of ['one', 'child', 'old']) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
 })
@@ -325,7 +328,7 @@ test('new or reparented children invalidate confirmation, orphans are independen
   f.headers.get('live').parentSession = 'missing'
   const second = await list()
   f.headers.get('child').parentSession = 'old'
-  assert.deepEqual((await remove(second)).failed, [{ id: 'one', reason: 'changed' }])
+  assert.deepEqual((await remove(second)).failed, [{ id: 'one', reason: 'changed', child: 'test child', size: 2 }])
   assert.equal(f.removed.length, 0)
   assert.deepEqual((await f.request('delete', ['live'])).removed, ['live'])
   assert.equal(f.locks.size, 0)
@@ -348,26 +351,104 @@ test('a batch shares one locked family scan and releases all leases when the sca
   for (const id of f.headers.keys()) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
 })
 
+async function interrupted(f, committed) {
+  const store = f.ctx.sessionPersistence
+  const entries = ['one', 'child'].map(id => ({ row: f.headers.get(id), physicalDir: f.folder(id) }))
+  return withJournal(store, false, async journal => {
+    await stageDeletion(journal, entries)
+    const [name] = await readdir(journal.base)
+    const dir = join(journal.base, name)
+    assert.equal(journal.base, join(f.dir, '.dgs-delete-sessions'))
+    assert.ok(!(await readdir(join(f.root, '--demo--'))).some(name => name.startsWith('.dgs-delete-')))
+    if (!committed) {
+      await rename(join(dir, 'committed.json'), join(dir, 'pending.json'))
+      // Simulate interruption after only the child was moved.
+      await rename(join(dir, '1'), f.folder('one'))
+    }
+    return dir
+  })
+}
+
+test('startup restores a partially staged family outside the scanner and never overwrites a replacement', async t => {
+  const f = await fixture(t)
+  const dir = await interrupted(f, false)
+  await mkdir(f.folder('child'))
+  await writeFile(f.log('child'), 'new')
+  const warnings = []
+  await recoverSessionDeletions(f.ctx, f.index, { warn: (...args) => warnings.push(args) })
+  assert.equal(warnings.length, 1)
+  assert.equal(await readFile(f.log('child'), 'utf8'), 'new')
+  assert.equal(await readFile(join(dir, '0', 'session.v4.jsonl.zstd'), 'utf8'), 'test')
+  await rename(f.folder('child'), join(f.dir, 'replacement'))
+  await recoverSessionDeletions(f.ctx, f.index)
+  for (const id of ['one', 'child']) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
+  assert.deepEqual(f.removed, [])
+  await assert.rejects(lstat(dir), { code: 'ENOENT' })
+})
+
+test('startup completes committed cleanup once, including stale workspace and index references', async t => {
+  const f = await fixture(t)
+  const dir = await interrupted(f, true)
+  await recoverSessionDeletions(f.ctx, f.index)
+  await recoverSessionDeletions(f.ctx, f.index)
+  assert.deepEqual(f.removed, ['child', 'one'])
+  assert.deepEqual(f.workspace.sessionIds, ['old', 'live'])
+  assert.equal(f.index.sessions.has('child'), false)
+  await assert.rejects(lstat(dir), { code: 'ENOENT' })
+  assert.equal(await readFile(f.log('old'), 'utf8'), 'test')
+})
+
+test('a locked cold child does not detach an idle live parent', async t => {
+  const f = await fixture(t)
+  const sessions = f.ctx.sessions
+  const parent = { id: 'one', seq: 2, data: { close() {} } }
+  sessions.set('one', parent)
+  sessions.flush = async () => true
+  sessions.liveEntryFor = session => ({ session, announcement: 'complete' })
+  sessions.detachEntered = entry => sessions.delete(entry.session.id)
+  f.locks.add('child')
+  const first = await f.request('delete', ['one'])
+  assert.deepEqual(first.detached, [])
+  assert.equal(first.failed[0].child, 'test child')
+  assert.equal(sessions.get('one'), parent)
+  f.locks.clear()
+  f.locks.add('one')
+  const second = await f.request('delete', ['one'])
+  assert.deepEqual(second.detached, ['one'])
+  assert.equal(await readFile(f.log('child'), 'utf8'), 'test')
+})
+
 test('a late directory move failure restores the already staged descendants', async t => {
   const f = await fixture(t)
-  // Simulate a filesystem conflict after verification, before the final rename.
-  const displaced = join(f.dir, 'displaced')
-  f.ctx.waterfall = async (_, { sessionId }) => {
-    if (sessionId === 'child' && f.locks.has('child')) await rename(f.folder('one'), displaced)
-    return []
-  }
-  const result = await f.request('delete', ['one'])
-  assert.equal(result.failed[0].id, 'one')
-  assert.deepEqual(result.removed, [])
-  assert.equal(f.locks.size, 0)
+  const entries = ['one', 'child'].map(id => ({ row: f.headers.get(id), physicalDir: f.folder(id) }))
+  let visits = 0
+  await withJournal(f.ctx.sessionPersistence, false, async journal => {
+    await assert.rejects(stageDeletion(journal, entries, row => {
+      if (row?.id === 'one' && ++visits === 2) throw new Error('move failed')
+    }), /move failed/)
+    assert.deepEqual(await readdir(journal.base), [])
+  })
+  assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
   assert.equal(await readFile(f.log('child'), 'utf8'), 'test')
   assert.ok(!(await readdir(join(f.root, '--demo--'))).some(name => name.startsWith('.dgs-delete-')))
   assert.ok(f.cached.has('child'))
 })
 
+test('a busy grandchild is identified even if the host also reports activity for both ancestors', async t => {
+  const f = await fixture(t)
+  Object.assign(f.headers.get('live'), { origin: 'subagent', parentSession: 'child' })
+  for (const id of ['one', 'child', 'live']) f.busy.add(id)
+  const result = await f.request('delete', ['one'])
+  assert.deepEqual(result.failed, [{ id: 'one', reason: 'busy', child: 'test live', size: 3 }])
+  assert.deepEqual(f.removed, [])
+})
+
 test('a subagent cycle cannot authorize a deletion', async t => {
   const f = await fixture(t)
   Object.assign(f.headers.get('one'), { origin: 'subagent', parentSession: 'child' })
+  const list = await f.manage({ action: 'list' })
+  assert.deepEqual(list.rows.filter(row => row.anomaly).map(row => row.id), ['one', 'child'])
+  await assert.rejects(f.request('archive', ['child']), /invalid/)
   await assert.rejects(f.request('delete', ['one']), /invalid/)
   await assert.rejects(f.request('delete', ['child']), /invalid/)
   assert.equal(f.removed.length, 0)
@@ -416,6 +497,7 @@ test('a redirected DSH home permits deletion of just the selected blank session'
   const logical = join(store.root, '--demo--', 'one')
   const held = new Set([logical])
   store.acquireLease = async (id, cwd, dir) => {
+    if (id === 'dgs-delete-journal') return { release() {} }
     assert.ok(dir === logical || dir === f.folder('one'))
     if (held.has(dir)) throw new Error('locked')
     held.add(dir)
@@ -449,7 +531,7 @@ test('a junction inside storage cannot redirect a project even with a matching s
   store.locate = ({ id }) => ({ kind: 'jsonl', path: join(f.root, '--redirect--', id, 'session.v4.jsonl.zstd') })
   store.stat = async id => ({ header: f.headers.get(id), location: store.locate({ id }), revision: 'same' })
   const result = await f.request('delete', ['one'])
-  assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsafe' }])
+  assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsafe', child: 'test child', size: 2 }])
   assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
 })
 
