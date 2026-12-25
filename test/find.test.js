@@ -383,6 +383,65 @@ test('nested subagents inherit archive filters and file previews restore the arc
   assert.deepEqual(ids('yes'), ['g'])
 })
 
+test('a partial restore refreshes filtered results, preserves the preview and retries only remaining owners', async () => {
+  const calls = []
+  const requests = []
+  const item = { kind: 'session', titleOnly: true, sessionId: 'c', archived: true, archiveOwners: ['p', 'c'] }
+  const api = client({ fetch: async (url, options) => {
+    requests.push(JSON.parse(options.body))
+    return response({ snapshot: 'fresh', status: readyIndex, sessions: [{ ...item, archiveOwners: undefined }],
+      totals: { sessions: 1 } })
+  } })
+  const payload = { ...partial(), filters: { archived: 'yes' }, sessions: [
+    { kind: 'session', sessionId: 'p', archived: true }, item,
+  ] }
+  const parent = { item: { kind: 'file' }, result: { sessions: [item] } }
+  const detail = { item, parent, result: { ok: true, kind: 'session', event: { around: [] } } }
+  api.store.set({ surface: 'page', query: 'demo', tab: 'sessions', payload, detail })
+  let offline = true
+  const ctx = { uiWorkspace: {
+    async unarchiveSession(id) {
+      calls.push(id)
+      if (id === 'c' && offline) throw new Error('offline')
+    },
+    openSession: id => calls.push('open ' + id),
+  } }
+  const button = () => nodes(api.DetailPane({ detail: api.store.get().detail, t: api.COPY.zh, ctx }))
+    .find(node => node.tag === 'button')
+  await button().props.onClick()
+  await new Promise(resolve => setImmediate(resolve))
+  const current = api.store.get()
+  assert.deepEqual(calls, ['p', 'c'])
+  assert.match(current.notice, /已恢复 1 个会话，1 个失败.*offline/)
+  assert.equal(current.detail.item.archived, true)
+  assert.equal(current.detail.item.archiveOwners, undefined)
+  assert.equal(current.detail.parent.result.sessions[0].archiveOwners, undefined)
+  assert.equal(current.payload.snapshot, 'fresh')
+  assert.equal(requests[0].filters.archived, 'yes')
+  assert.equal(button().children[0], api.COPY.zh.restore)
+  offline = false
+  await button().props.onClick()
+  assert.deepEqual(calls, ['p', 'c', 'c', 'open c'])
+})
+
+test('a failed refresh keeps partial restore counts and unattempted descendants available for retry', async () => {
+  const api = client({ fetch: async () => { throw new Error('refresh offline') } })
+  const item = { kind: 'session', sessionId: 'c', archived: true, archiveOwners: ['root', 'p', 'c'] }
+  const detail = { item, result: { ok: true, kind: 'session', event: { around: [] } } }
+  const ctx = { uiWorkspace: {
+    unarchiveSession: async id => { if (id === 'p') throw new Error('offline') },
+    openSession: () => assert.fail('a partial restore must keep the preview open'),
+  } }
+  api.store.set({ query: 'demo', detail, payload: { ...partial(), sessions: [item] } })
+  const button = nodes(api.DetailPane({ detail, t: api.COPY.zh, ctx })).find(node => node.tag === 'button')
+  await button.props.onClick()
+  await new Promise(resolve => setImmediate(resolve))
+  const state = api.store.get()
+  assert.match(state.notice, /已恢复 1 个会话，1 个失败，1 个尚未尝试/)
+  assert.deepEqual(state.detail.item.archiveOwners, ['p', 'c'])
+  assert.deepEqual(state.payload.sessions[0].archiveOwners, ['p', 'c'])
+})
+
 test('archive preview survives a failed restore and going back prevents late navigation', async () => {
   const api = client()
   const t = api.COPY.zh
@@ -608,7 +667,7 @@ function client(extra = {}, hooks = {}) {
   return api
 }
 
-async function mountedManager(rows, workspaces = []) {
+async function mountedManager(rows, workspaces = [], target = {}) {
   const calls = []
   const values = []
   let cursor = 0, mount
@@ -627,7 +686,7 @@ async function mountedManager(rows, workspaces = []) {
   })
   const render = () => {
     cursor = 0
-    return nodes(api.ManagerDialog({ target: {}, t: api.COPY.zh }))
+    return nodes(api.ManagerDialog({ target, t: api.COPY.zh }))
   }
   const button = label => render().find(node => node.tag === 'button' && node.children.includes(label)).props
   const all = () => render().find(node => node.props?.type === 'checkbox').props.onChange()
@@ -637,6 +696,23 @@ async function mountedManager(rows, workspaces = []) {
   const groupNodes = () => render().filter(node => node.props?.className === 'dgs-workspace')
   return { render, button, all, groupNodes, calls }
 }
+
+test('quick and batch deletion exclude pending groups without blocking normal sessions', async () => {
+  const blocked = { id: 'p', title: 'Parent', recoveryPending: true, archived: false }
+  const quick = await mountedManager([blocked], [], { sessionId: 'p' })
+  assert.equal(quick.button('永久删除').disabled, true)
+  assert.ok(quick.render().some(n => n.props?.role === 'status' && /尚未恢复完整/.test(n.children[0])))
+  const { all, button, calls, render } = await mountedManager([blocked, { id: 'ok', title: 'Other' }])
+  all()
+  assert.equal(button('归档').disabled, false)
+  button('永久删除').onClick({ detail: 1 })
+  assert.deepEqual(render().filter(n => n.tag === 'strong').map(n => n.children[0]), ['Other'])
+  assert.equal(button('永久删除').disabled, false)
+  button('永久删除').onClick({ detail: 1 })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls[1].ids, ['ok'])
+  assert.equal(calls[1].confirmed, 1)
+})
 
 test('subagent details are read-only and filtering or selecting counts only the parent', async () => {
   const { render, button, all, calls } = await mountedManager([

@@ -386,6 +386,37 @@ test('startup restores a partially staged family outside the scanner and never o
   await assert.rejects(lstat(dir), { code: 'ENOENT' })
 })
 
+test('pending rollback protects an apparently childless parent but not unrelated groups', async t => {
+  const f = await fixture(t)
+  const before = await f.manage({ action: 'list', sessionId: 'one' })
+  const dir = await interrupted(f, false)
+  // An empty replacement directory obstructs rollback without providing a
+  // readable session. Only the parent is visible to the next corpus scan.
+  await mkdir(f.folder('child'))
+  const warnings = []
+  await recoverSessionDeletions(f.ctx, f.index, { warn: (...args) => warnings.push(args) })
+  assert.equal(warnings.length, 1)
+  f.ctx.sessionQuery.listSessions = async () =>
+    (await Promise.all([...f.headers.keys()].map(id => f.ctx.sessionPersistence.stat(id)))).filter(Boolean)
+  const expected = [{ id: 'one', reason: 'recoveryPending' }]
+  const late = await f.manage({ action: 'delete', ticket: before.ticket, ids: ['one'], confirmed: 1, confirmedSubagents: 1 })
+  assert.deepEqual(late.failed, expected)
+  const quick = await f.manage({ action: 'list', sessionId: 'one' })
+  assert.equal(quick.rows[0].subagents.length, 0)
+  assert.equal(quick.rows[0].recoveryPending, true)
+  const result = await f.request('delete', ['old', 'one'])
+  assert.deepEqual(result.removed, ['old'])
+  assert.deepEqual(result.failed, expected)
+  assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
+  assert.equal(await readFile(join(dir, '0', 'session.v4.jsonl.zstd'), 'utf8'), 'test')
+  await rename(f.folder('child'), join(f.dir, 'replacement'))
+  await recoverSessionDeletions(f.ctx, f.index)
+  const recovered = await f.manage({ action: 'list', sessionId: 'one' })
+  assert.ok(!recovered.rows[0].recoveryPending)
+  assert.deepEqual(recovered.rows[0].subagents.map(row => row.id), ['child'])
+  assert.deepEqual((await f.request('delete', ['one'])).removed, ['child', 'one'])
+})
+
 test('startup completes committed cleanup once, including stale workspace and index references', async t => {
   const f = await fixture(t)
   const dir = await interrupted(f, true)
