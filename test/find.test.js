@@ -828,10 +828,10 @@ test('copy path shows brief success, handles rejected or missing clipboard and i
   })
   const render = () => api.CopyPathButton({ path: 'D:/demo', t: api.COPY.zh })
   await render().props.onClick()
-  assert.equal(render().children[0], '已复制 ✓')
+  assert.equal(render().children[0], '路径已复制 ✓')
   assert.equal(delay, 1500)
   callback()
-  assert.equal(render().children[0], '复制')
+  assert.equal(render().children[0], '复制路径')
   navigator.clipboard.writeText = async () => { throw new Error('denied') }
   await render().props.onClick()
   assert.match(api.store.get().notice, /手动复制/)
