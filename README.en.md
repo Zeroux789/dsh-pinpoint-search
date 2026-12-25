@@ -89,15 +89,15 @@ Open **Manage sessions** from the top right of Search or by right-clicking a wor
 
 Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including collapsed rows. The top checkbox selects all matches within the current scope. Collapsing a group keeps selections. Changing filters clears them.
 
-Subagent sessions start collapsed under their parent. Click the subagent count to expand them. Selecting a parent selects only that session. Selecting a workspace includes all matching subagents, even when collapsed. If the parent was deleted or filtered out, the subagent appears separately.
+Click the subagent count to see read-only details for all levels of descendants. You can’t open, select or manage individual children in Session Manager. Filtering by a child’s title or ID shows its parent. Archive filters follow the parent. Subagents whose parents are missing appear separately for cleanup. Global Search still indexes subagent content.
 
 Untitled sessions use the first available user message as their label. Blank, untitled sessions are hidden and excluded from selection by default. Turn on **Show blank sessions** beside the archive filters to include them, or enter a full session ID to find one directly.
 
-The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion cannot be undone.** For a batch of three sessions, for example, type only `3` and click **Delete permanently**.
+The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion includes all nested subagents and cannot be undone.** The confirmation shows both counts. For three selected sessions with five subagents, type only `3` and click **Delete permanently**.
 
 The deletion adapter targets local DSH 0.3.0-rc.5 JSONL storage. Sessions changed since the list loaded are skipped. Refresh and review them again. Busy, locked or unverifiable sessions are also skipped. On Windows, a redirected DSH home requires write locks on both the configured and physical paths.
 
-Deletion removes the selected session directories and cleans associated caches and workspace references. Project files and unselected children are retained. **Deleting a subagent session may leave a broken link in its parent.** The plugin leaves the parent log intact. Archive the session to keep its record.
+If the subagent list changes or any member fails verification, deletion skips the entire group. Deletion removes the session directories, associated caches and workspace references. Project files, unselected forks and side conversations are retained.
 
 Search and management use DSH's registered workspace membership first. Unassigned sessions fall back to the deepest containing workspace. Refresh in the manager rereads session titles.
 

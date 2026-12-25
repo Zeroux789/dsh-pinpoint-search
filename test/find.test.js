@@ -603,63 +603,64 @@ async function mountedManager(rows, workspaces = []) {
   return { render, button, all, groupNodes, calls }
 }
 
-test('subagents fold under their parents, survive filtering and are selected independently', async () => {
+test('subagent details are read-only and filtering or selecting counts only the parent', async () => {
   const { render, button, all, calls } = await mountedManager([
-    { id: 'g', title: 'Grandchild', origin: 'subagent', parentSession: 'c', archived: true },
-    { id: 'c', title: 'Child', origin: 'subagent', parentSession: 'p' },
-    { id: 'p', title: 'Parent' },
+    { id: 'p', title: 'Parent', archived: false, subagents: [
+      { id: 'c', title: 'Child', origin: 'subagent', parentSession: 'p' },
+      { id: 'g', title: 'Grandchild', origin: 'subagent', parentSession: 'c', archived: true },
+    ] },
     { id: 'o', title: 'Orphan', origin: 'subagent', parentSession: 'missing' },
     { id: 's', title: 'Side', origin: 'side', parentSession: 'p' },
   ])
   const titles = () => render().filter(n => n.tag === 'strong').map(n => n.children[0])
-  const toggle = () => render().find(n => n.props?.className === 'dgs-subagent-toggle').props
   const filter = value => render().find(n => n.props?.className === 'dgs-input').props.onChange({ target: { value } })
   assert.deepEqual(titles(), ['Parent', 'Orphan', 'Side'])
-  assert.equal(toggle()['aria-expanded'], false)
+  assert.equal(button('子代理 2')['aria-expanded'], false)
   button('子代理 2').onClick()
-  assert.deepEqual(titles(), ['Parent', 'Child', 'Orphan', 'Side'])
-  button('子代理 1').onClick()
   assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild', 'Orphan', 'Side'])
-  const rows = () => render().filter(n => n.props?.className === 'dgs-manage-row')
-  rows()[0].children[0].props.onChange()
-  assert.equal(rows()[1].children[0].props.checked, false)
-  rows()[2].children[0].props.onChange()
-  toggle().onClick()
-  assert.equal(button('子代理 1/2')['aria-expanded'], false)
-  button('永久删除').onClick({ detail: 1 })
-  assert.deepEqual(titles(), ['Grandchild', 'Parent'])
-  button('取消').onClick()
+  const details = render().find(n => n.props?.className === 'dgs-subagents')
+  assert.ok(nodes(details).every(n => !['input', 'label', 'button', 'a'].includes(n.tag) && !n.props?.onClick))
+  assert.ok(render().some(n => n.children.includes('子代理 · 父会话已缺失')))
   all()
-  assert.ok(render().some(n => n.children.includes('已选 5 / 5')))
-  button('永久删除').onClick({ detail: 1 })
-  assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild', 'Orphan', 'Side'])
-  button('取消').onClick()
+  assert.ok(render().some(n => n.children.includes('已选 3 / 3')))
   filter('Grandchild')
-  assert.deepEqual(titles(), ['Grandchild'])
-  assert.ok(render().some(n => n.children.includes('子代理 · 父会话 · Child')))
-  filter('')
+  assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild'])
+  assert.ok(render().some(n => n.children.includes('已选 0 / 1')))
   button('已归档').onClick()
-  assert.deepEqual(titles(), ['Grandchild'])
+  assert.deepEqual(titles(), [])
+  button('全部').onClick()
+  button('子代理 2').onClick()
+  assert.deepEqual(titles(), ['Parent'])
   all()
-  button('恢复').onClick()
+  button('永久删除').onClick({ detail: 1 })
+  assert.deepEqual(titles(), ['Parent', 'Child', 'Grandchild'])
+  assert.ok(render().some(n => n.children.includes('将永久删除 1 个会话及其关联的 2 个子代理。')))
+  assert.equal(button('永久删除').disabled, false)
+  button('永久删除').onClick({ detail: 1 })
   await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(calls[1].ids, ['g'])
+  assert.deepEqual(calls[1].ids, ['p'])
+  assert.equal(calls[1].confirmed, 1)
+  assert.equal(calls[1].confirmedSubagents, 2)
 })
 
-test('pagination keeps subagents with their parents and cyclic links cannot hide sessions', async () => {
-  const { render, button } = await mountedManager([
-    { id: 'child', title: 'Child', origin: 'subagent', parentSession: 's20' },
-    ...Array.from({ length: 21 }, (_, i) => ({ id: 's' + i, title: 'Session ' + i, workspaceId: 'w' })),
-    { id: 'a', title: 'A', origin: 'subagent', parentSession: 'b', workspaceId: 'w' },
-    { id: 'b', title: 'B', origin: 'subagent', parentSession: 'a', workspaceId: 'w' },
-  ], [{ id: 'w', title: 'Workspace' }])
+test('an untitled parent with children stays visible when blank sessions are hidden', async () => {
+  const { render } = await mountedManager([
+    { id: 'parent', blank: true, subagents: [{ id: 'child', parentSession: 'parent' }] },
+  ])
+  assert.ok(render().some(node => node.children.includes('未命名会话')))
+  assert.ok(render().some(node => node.children.includes('子代理 1')))
+})
+
+test('pagination keeps read-only subagents with their parent', async () => {
+  const rows = Array.from({ length: 21 }, (_, i) => ({ id: 's' + i, title: 'Session ' + i }))
+  rows[20].subagents = [{ id: 'child', title: 'Child', origin: 'subagent', parentSession: 's20' }]
+  const { render, button } = await mountedManager(rows)
   const titles = () => render().filter(n => n.tag === 'strong').map(n => n.children[0])
   assert.equal(titles().length, 20)
-  assert.equal(titles().includes('Child'), false)
-  button('加载更多（顶层会话 20 / 22）').onClick()
-  assert.equal(titles().length, 22)
-  for (const toggle of render().filter(n => n.props?.className === 'dgs-subagent-toggle')) toggle.props.onClick()
-  assert.deepEqual(titles().slice(20), ['Session 20', 'Child', 'B', 'A'])
+  button('加载更多（已显示 20 / 21）').onClick()
+  assert.equal(titles().length, 21)
+  button('子代理 1').onClick()
+  assert.deepEqual(titles().slice(20), ['Session 20', 'Child'])
 })
 
 test('workspace groups select beyond visible rows and retain selections across folds, never across filters', async () => {
@@ -668,7 +669,7 @@ test('workspace groups select beyond visible rows and retain selections across f
     workspaceId: i < 100 ? 'a' : i === 122 ? undefined : 'b',
   }))
   const workspaces = [{ id: 'b', title: 'Blue' }, { id: 'a', title: 'Green' }]
-  rows[1].origin = 'subagent'
+  rows[1].subagents = [{ id: 'nested', title: 'Other', origin: 'subagent', parentSession: 's1' }]
   const blank = { id: 'session-00000000-1111-2222-3333-444444444444', blank: true, archived: false, cwd: 'work/demo' }
   rows.push(blank)
   const { render, button, all, groupNodes, calls } = await mountedManager(rows, workspaces)
@@ -723,7 +724,7 @@ test('workspace groups select beyond visible rows and retain selections across f
   all()
   assert.equal(button('恢复').disabled, true)
   button('永久删除').onClick({ detail: 1 })
-  assert.ok(render().some(node => node.children.includes('删除子代理会话后，父会话中可能保留无法打开的入口。')))
+  assert.ok(render().some(node => node.children.includes('将永久删除 99 个会话及其关联的 1 个子代理。')))
   assert.equal(button('永久删除').disabled, true)
   const input = render().find(node => node.props?.inputMode === 'numeric')
   assert.equal(input.props.placeholder, '请只输入数字 99，再点击「永久删除」')
@@ -737,6 +738,7 @@ test('workspace groups select beyond visible rows and retain selections across f
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(calls[1].ids, rows.slice(1, 100).map(row => row.id))
   assert.equal(calls[1].confirmed, 99)
+  assert.equal(calls[1].confirmedSubagents, 1)
   assert.equal(calls[1].ticket, 'test')
 })
 
@@ -752,8 +754,12 @@ test('failed quick deletion refreshes DSH and displays the newly loaded title an
   const api = client({ fetch: async (_, opts) => {
     const body = JSON.parse(opts.body)
     events.push(body.action)
-    if (body.action === 'delete') return response({ ok: true, failed: [{ id: 'x', reason: 'occupied' }], removed: [], warnings: [] })
-    return response({ ok: true, rows: [{ id: 'x', origin: 'subagent', title: 'Fresh title' }], ticket: 'ticket' })
+    if (body.action === 'delete') {
+      assert.deepEqual(body.ids, ['x'])
+      assert.equal(body.confirmedSubagents, 1)
+      return response({ ok: true, failed: [{ id: 'x', reason: 'occupied' }], removed: [], warnings: [] })
+    }
+    return response({ ok: true, rows: [{ id: 'x', title: 'Fresh title', subagents: [{ id: 'child' }] }], ticket: 'ticket' })
   } }, {
     useState(value) {
       const i = cursor++
@@ -770,7 +776,7 @@ test('failed quick deletion refreshes DSH and displays the newly loaded title an
   mount()
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(render().some(node => node.children.includes('Fresh title')))
-  assert.ok(render().some(node => node.children.includes('删除子代理会话后，父会话中可能保留无法打开的入口。')))
+  assert.ok(render().some(node => node.children.includes('将永久删除 1 个会话及其关联的 1 个子代理。')))
   render().find(node => node.tag === 'button' && node.children.includes('永久删除')).props.onClick({ detail: 1 })
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(events, ['list', 'delete', 'inflight', 'refresh', 'list'])

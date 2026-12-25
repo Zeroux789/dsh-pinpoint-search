@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, readFile, lstat, realpath, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, readFile, lstat, realpath, symlink, rename, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSessionManager } from '../lib/session-manager.js'
@@ -74,8 +74,9 @@ async function fixture(t) {
   }
   const manage = createSessionManager(ctx, index, () => {})
   const request = async (action, ids) => {
-    const { ticket } = await manage({ action: 'list' })
-    return manage({ action, ids, ticket, confirmed: ids.length })
+    const { ticket, rows } = await manage({ action: 'list' })
+    const confirmedSubagents = rows.filter(row => ids.includes(row.id)).reduce((n, row) => n + row.subagents.length, 0)
+    return manage({ action, ids, ticket, confirmed: ids.length, confirmedSubagents })
   }
   return { dir, root, folder, log, headers, archived, pinned, busy, locks, removed, cached,
     index, ctx, workspace, manage, request }
@@ -84,8 +85,9 @@ async function fixture(t) {
 test('manager lists both states and partial archive / restore affects only the selection', async t => {
   const { manage, request, busy, archived } = await fixture(t)
   const { rows } = await manage({ action: 'list' })
-  assert.equal(rows.length, 4)
-  assert.equal(rows.find(row => row.id === 'child').parentSession, 'one')
+  assert.equal(rows.length, 3)
+  assert.equal(rows[0].subagents[0].parentSession, 'one')
+  for (const action of ['archive', 'restore', 'delete']) await assert.rejects(request(action, ['child']), /invalid/)
   assert.deepEqual(rows.filter(row => row.archived).map(row => row.id), ['old'])
   busy.add('live')
   const result = await request('archive', ['live', 'one'])
@@ -106,7 +108,8 @@ test('management titles use real snapshots or a human prompt, never the session 
     sessionId, value: { title: { title: sessionId === 'old' ? 'Recovered' : sessionId } },
   }))
   const { rows } = await manage({ action: 'list' })
-  assert.deepEqual(rows.map(row => row.title), ['First question', 'Recovered', 'test live', 'test child'])
+  assert.deepEqual(rows.map(row => row.title), ['First question', 'Recovered', 'test live'])
+  assert.equal(rows[0].subagents[0].title, 'test child')
 })
 
 test('refresh reads renamed and cleared titles, keeping cache only on a failed observation', async t => {
@@ -121,7 +124,7 @@ test('refresh reads renamed and cleared titles, keeping cache only on a failed o
   const list = async () => (await manage({ action: 'list' })).rows.map(row => row.title)
   assert.equal((await list())[0], 'First')
   title = 'Renamed'
-  assert.deepEqual(await list(), ['Renamed', 'Original prompt', 'test live', 'test child'])
+  assert.deepEqual(await list(), ['Renamed', 'Original prompt', 'test live'])
 })
 
 test('rc.5 title projections update the manager without reading unchanged logs again', async t => {
@@ -136,7 +139,7 @@ test('rc.5 title projections update the manager without reading unchanged logs a
   ctx.sessionQuery.readTitleSnapshots = ids => { reads.push(...ids); return [] }
   const { rows } = await manage({ action: 'list' })
   assert.deepEqual(reads, ['old', 'child'])
-  assert.deepEqual(rows.map(row => row.title), ['Cached one', 'test old', 'Live live', 'test child'])
+  assert.deepEqual(rows.map(row => row.title), ['Cached one', 'test old', 'Live live'])
   ctx.sessionQuery.readTitleSnapshots = () => [{ sessionId: 'one', value: { title: { title: 'After rename' } } }]
   const refreshed = await manage({ action: 'list', refreshTitles: true })
   assert.equal(refreshed.rows[0].title, 'After rename')
@@ -174,7 +177,7 @@ test('manager uses registered workspace membership before the closest path and k
   headers.get('child').cwd = undefined
   const list = await manage({ action: 'list' })
   assert.deepEqual(list.workspaces.map(s => s.id), ['root', 'sub'])
-  assert.deepEqual(list.rows.map(row => row.workspaceId), ['root', 'sub', undefined, undefined])
+  assert.deepEqual(list.rows.map(row => row.workspaceId), ['root', 'sub', undefined])
 })
 
 test('all workspaces appear together while quick deletion stays limited to the clicked session', async t => {
@@ -186,7 +189,8 @@ test('all workspaces appear together while quick deletion stays limited to the c
   headers.get('one').cwd = '/work/src'
   headers.get('live').cwd = '/work/src/lib'
   const list = await manage({ action: 'list' })
-  assert.deepEqual(list.rows.map(row => row.id), ['one', 'old', 'live', 'child'])
+  assert.deepEqual(list.rows.map(row => row.id), ['one', 'old', 'live'])
+  assert.deepEqual((await manage({ action: 'list', sessionId: 'child' })).rows, [])
   assert.deepEqual(list.workspaces.map(space => space.id), ['root', 'sub'])
   const single = await manage({ action: 'list', sessionId: 'old' })
   assert.deepEqual(single.rows.map(row => row.id), ['old'])
@@ -204,7 +208,7 @@ test('a blank session that gained messages since listing survives, without block
   assert.ok(rows[0].blank)
   assert.equal('revision' in rows[0], false)
   storage.stat = async id => id === 'one' ? { ...await stat(id), revision: 'new' } : stat(id)
-  const result = await f.manage({ action: 'delete', ids: ['one', 'old'], confirmed: 2, ticket })
+  const result = await f.manage({ action: 'delete', ids: ['one', 'old'], confirmed: 2, confirmedSubagents: 1, ticket })
   assert.deepEqual(result.failed, [{ id: 'one', reason: 'changed' }])
   assert.deepEqual(result.removed, ['old'])
   assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
@@ -225,7 +229,7 @@ test('a missing list revision cannot be filled in by the delete request', async 
   const f = await fixture(t)
   f.ctx.sessionPersistence.list = () => []
   const { ticket } = await f.manage({ action: 'list' })
-  const result = await f.manage({ action: 'delete', ids: ['one'], confirmed: 1, revision: 'abc', ticket })
+  const result = await f.manage({ action: 'delete', ids: ['one'], confirmed: 1, confirmedSubagents: 1, revision: 'abc', ticket })
   assert.deepEqual(result.failed, [{ id: 'one', reason: 'unsupported' }])
   assert.equal(await readFile(f.log('one'), 'utf8'), 'test')
 })
@@ -243,29 +247,30 @@ test('a changed revision under the lock aborts and releases the writer lease', a
 test('delete requires the exact list, a matching confirmation count and an unused ticket', async t => {
   const { manage, log } = await fixture(t)
   const { ticket } = await manage({ action: 'list', sessionId: 'one' })
-  const command = { ticket, action: 'delete', ids: ['one'], confirmed: 1 }
+  const command = { ticket, action: 'delete', ids: ['one'], confirmed: 1, confirmedSubagents: 1 }
+  await assert.rejects(manage({ ...command, confirmedSubagents: 0 }), /invalid/)
   await assert.rejects(manage({ ...command, ids: ['child'] }), /invalid/)
   await assert.rejects(manage({ ...command, confirmed: 0 }), /invalid/)
   await assert.rejects(manage({ ...command, ids: ['one', 'one'], confirmed: 2 }), /invalid/)
   await assert.rejects(manage({ ...command, ids: ['../one'] }), /invalid/)
   assert.equal(await readFile(log('one'), 'utf8'), 'test')
   const result = await manage(command)
-  assert.deepEqual(result.removed, ['one'])
+  assert.deepEqual(result.removed, ['child', 'one'])
   await assert.rejects(manage(command), /expired/)
 })
 
-test('only confirmed JSONL session directories and caches are removed, never projects or child sessions', async t => {
+test('only confirmed JSONL session directories and caches are removed, including descendants but never projects', async t => {
   const f = await fixture(t)
   const project = join(f.dir, 'project.txt')
   await writeFile(project, 'keep')
   f.busy.add('live')
   const result = await f.request('delete', ['one', 'live', 'old'])
-  assert.deepEqual(result.removed, ['one', 'old'])
+  assert.deepEqual(result.removed, ['child', 'one', 'old'])
   assert.deepEqual(result.failed, [{ id: 'live', reason: 'busy' }])
   assert.deepEqual(result.warnings, [])
-  assert.deepEqual(f.removed, ['one', 'old'])
-  assert.deepEqual(f.workspace.sessionIds, ['live', 'child'])
-  assert.deepEqual([...f.cached], ['live', 'child'])
+  assert.deepEqual(f.removed, ['child', 'one', 'old'])
+  assert.deepEqual(f.workspace.sessionIds, ['live'])
+  assert.deepEqual([...f.cached], ['live'])
   assert.equal(f.archived.size, 0)
   assert.equal(f.locks.size, 0)
   for (const id of result.removed) {
@@ -273,14 +278,106 @@ test('only confirmed JSONL session directories and caches are removed, never pro
     await assert.rejects(lstat(f.folder(id)), { code: 'ENOENT' })
     await assert.rejects(lstat(join(f.index.cacheDir, id + '.json')), { code: 'ENOENT' })
   }
-  for (const id of ['live', 'child']) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
+  assert.equal(await readFile(f.log('live'), 'utf8'), 'test')
   assert.equal(await readFile(project, 'utf8'), 'keep')
+})
+
+test('quick deletion follows grandchildren, never side conversations or rewinds', async t => {
+  const f = await fixture(t)
+  Object.assign(f.headers.get('live'), { origin: 'subagent', parentSession: 'child' })
+  Object.assign(f.headers.get('old'), { origin: 'side', parentSession: 'one' })
+  const { rows, ticket } = await f.manage({ action: 'list', sessionId: 'one' })
+  assert.equal(rows.length, 1)
+  assert.deepEqual(rows[0].subagents.map(row => row.id), ['child', 'live'])
+  const result = await f.manage({ action: 'delete', ids: ['one'], confirmed: 1, confirmedSubagents: 2, ticket })
+  assert.deepEqual(result.removed, ['live', 'child', 'one'])
+  assert.equal(await readFile(f.log('old'), 'utf8'), 'test')
+  assert.equal(f.locks.size, 0)
+})
+
+test('a busy, locked or changed descendant protects the entire group and releases other leases', async t => {
+  const f = await fixture(t)
+  Object.assign(f.headers.get('old'), { origin: 'subagent', parentSession: 'child' })
+  f.busy.add('old')
+  const result = await f.request('delete', ['one', 'live'])
+  assert.deepEqual(result.failed, [{ id: 'one', reason: 'busy' }])
+  assert.deepEqual(result.removed, ['live'])
+  f.busy.clear()
+  f.locks.add('old')
+  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ id: 'one', reason: 'locked' }])
+  assert.deepEqual([...f.locks], ['old'])
+  f.locks.clear()
+  const store = f.ctx.sessionPersistence
+  const stat = store.stat.bind(store)
+  store.stat = async id => id === 'old' && f.locks.has(id) ? { ...await stat(id), revision: 'changed' } : stat(id)
+  assert.deepEqual((await f.request('delete', ['one'])).failed, [{ id: 'one', reason: 'changed' }])
+  assert.equal(f.locks.size, 0)
+  for (const id of ['one', 'child', 'old']) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
+})
+
+test('new or reparented children invalidate confirmation, orphans are independently removable', async t => {
+  const f = await fixture(t)
+  const list = () => f.manage({ action: 'list', sessionId: 'one' })
+  const remove = ({ ticket }) => f.manage({ action: 'delete', ids: ['one'], confirmed: 1, confirmedSubagents: 1, ticket })
+  const before = await list()
+  Object.assign(f.headers.get('live'), { origin: 'subagent', parentSession: 'one' })
+  assert.deepEqual((await remove(before)).failed, [{ id: 'one', reason: 'changed' }])
+  f.headers.get('live').parentSession = 'missing'
+  const second = await list()
+  f.headers.get('child').parentSession = 'old'
+  assert.deepEqual((await remove(second)).failed, [{ id: 'one', reason: 'changed' }])
+  assert.equal(f.removed.length, 0)
+  assert.deepEqual((await f.request('delete', ['live'])).removed, ['live'])
+  assert.equal(f.locks.size, 0)
+})
+
+test('a batch shares one locked family scan and releases all leases when the scan fails', async t => {
+  const f = await fixture(t)
+  const { ticket } = await f.manage({ action: 'list' })
+  let scans = 0
+  f.ctx.sessionQuery.listSessions = async () => {
+    scans++
+    assert.equal(f.locks.size, 4)
+    throw new Error('unavailable')
+  }
+  const result = await f.manage({ action: 'delete', ids: ['one', 'old', 'live'], confirmed: 3, confirmedSubagents: 1, ticket })
+  assert.equal(scans, 1)
+  assert.deepEqual(result.failed.map(row => row.reason), ['unavailable', 'unavailable', 'unavailable'])
+  assert.equal(f.locks.size, 0)
+  assert.deepEqual(result.removed, [])
+  for (const id of f.headers.keys()) assert.equal(await readFile(f.log(id), 'utf8'), 'test')
+})
+
+test('a late directory move failure restores the already staged descendants', async t => {
+  const f = await fixture(t)
+  // Simulate a filesystem conflict after verification, before the final rename.
+  const displaced = join(f.dir, 'displaced')
+  f.ctx.waterfall = async (_, { sessionId }) => {
+    if (sessionId === 'child' && f.locks.has('child')) await rename(f.folder('one'), displaced)
+    return []
+  }
+  const result = await f.request('delete', ['one'])
+  assert.equal(result.failed[0].id, 'one')
+  assert.deepEqual(result.removed, [])
+  assert.equal(f.locks.size, 0)
+  assert.equal(await readFile(f.log('child'), 'utf8'), 'test')
+  assert.ok(!(await readdir(join(f.root, '--demo--'))).some(name => name.startsWith('.dgs-delete-')))
+  assert.ok(f.cached.has('child'))
+})
+
+test('a subagent cycle cannot authorize a deletion', async t => {
+  const f = await fixture(t)
+  Object.assign(f.headers.get('one'), { origin: 'subagent', parentSession: 'child' })
+  await assert.rejects(f.request('delete', ['one']), /invalid/)
+  await assert.rejects(f.request('delete', ['child']), /invalid/)
+  assert.equal(f.removed.length, 0)
 })
 
 test('refuse wrong ownership, shared storage, changed revisions and busy leases', async t => {
   const f = await fixture(t)
   const storage = f.ctx.sessionPersistence
   const orig = storage.stat.bind(storage)
+  f.headers.get('child').origin = 'side'
   f.locks.add('live')
   let reads = 0
   storage.stat = async id => {
@@ -301,7 +398,7 @@ test('a cleanup failure reports a warning, still clears search and never offers 
   f.workspace.detachSession = async () => { throw new Error('registry offline') }
   const result = await f.request('delete', ['one'])
   assert.deepEqual(result.warnings, ['one'])
-  assert.deepEqual(result.removed, ['one'])
+  assert.deepEqual(result.removed, ['child', 'one'])
   assert.deepEqual(result.failed, [])
   assert.equal(f.index.sessions.has('one'), false)
   assert.equal(f.cached.has('one'), false)
@@ -309,6 +406,7 @@ test('a cleanup failure reports a warning, still clears search and never offers 
 
 test('a redirected DSH home permits deletion of just the selected blank session', async t => {
   const f = await fixture(t)
+  f.headers.get('child').origin = 'rewind'
   const alias = await mkdtemp(join(tmpdir(), 'dgs-home-'))
   t.after(() => rm(alias, { recursive: true, force: true }))
   const home = join(alias, '.dsh')
