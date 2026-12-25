@@ -710,6 +710,7 @@ test('the GitHub link next to the search title opens the plugin repository outsi
     const [title, link, manager] = head.children
     assert.equal(title.tag, 'h1')
     assert.equal(link.tag, 'a')
+    assert.ok(nodes(link).some(node => node.tag === 'span' && node.children.includes('GitHub')))
     assert.equal(link.props.href, pkg.repository.url.replace(/^git\+|\.git$/g, ''))
     assert.equal(link.props.target, '_blank')
     assert.equal(link.props.rel, 'noopener noreferrer')
