@@ -1,148 +1,78 @@
 # dsh-global-search
 
-**English** · [中文](README.md)
+**English** · [中文](README.md) · [Changelog](CHANGELOG.md)
 
-![version](https://img.shields.io/badge/version-0.2.0-blue)
-![license](https://img.shields.io/badge/license-MIT-green)
-![check](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)
-![platform](https://img.shields.io/badge/platform-DeepSeek%20Harness%20%C2%B7%20Web-lightgrey)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Checks](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)
 
-Global search for DeepSeek Harness. One sidebar entry, one search surface over **sessions, files, resources, and config items** — CJK literal substring matching with no model calls at search time.
+Global search for DeepSeek Harness (DSH). Find sessions, workspace files, resources and settings from one page, then jump to a specific match in a conversation. Version 0.3.0 adds cross-workspace session management with bulk archive, restore and permanent deletion.
 
-Since 0.2.0, session search goes beyond finding the right session: ranked results are paged, and opening a session first shows a per-occurrence context page — every hit carries role, time and surrounding text, with 40 occurrences per page and selectable pages. Clicking a chat excerpt opens the conversation, smoothly scrolls to that exact repeat and highlights it; if the history is not loaded yet, the plugin calls DSH's `loadThrough(seq)` to page backwards automatically. An editable floating find bar cycles through occurrences in chronological order, and archived sessions stay read-only until you choose **Restore and jump**.
+Search runs locally, supports literal CJK substrings and makes zero model calls.
 
-<!-- Screenshot: drop it in docs/images/ and uncomment
-![UI](docs/images/overview.png)
--->
+![Global search showing session, file, resource and configuration results](docs/images/search-en.png)
 
-## Why
+*Global search with sample data.*
 
-The shipped session index uses FTS5's `unicode61` tokenizer, which folds a whole run of CJK ideographs into **one token**. `全局搜索会话内容` is indexed as a single term, so a query for `会话` never matches.
+## Install or upgrade
 
-Search builds a derived index from the official read APIs (`listSessions` / `readSession` / `readTitleSnapshots`) and matches literal substrings. The shipped `session-query-sqlite` row stays at `openAt: never`.
+1. Run the command below in your active DSH profile directory. Profiles live under `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
-It also collects the things you know exist but cannot quite name — memories, skills, scheduled tasks, workspaces, plugins, config items — into the same surface.
+   ```bash
+   pnpm add github:Zeroux789/dsh-global-search#v0.3.0
+   ```
 
-## What it searches
+2. In that directory's `package.json`, add `dsh-global-search` to the `dsh.profile.bundles` array alongside existing entries. Skip this step if the bundle is already configured.
+3. Restart DSH and click the magnifier in the top-left icon rail to open **Global search**.
 
-| Group | Content | Source |
-|---|---|---|
-| Sessions | User messages, assistant replies, tool calls and tool results; **archived sessions included** | Official `ctx.sessionQuery` + a plugin-owned index |
-| Files | Names and contents inside every registered workspace (≤ 384 KB per file; dependencies and build dirs skipped) | Direct workspace scan |
-| Resources | Memories (frontmatter + body), skills, scheduled tasks, workspaces, **plugins** (name/description/README) | `DSH_HOME/memory/**` + `ctx.skills` / `ctx.schedule` / `ctx.workspaceRegistry` / `ctx.configEditor` |
-| Config | Plugin config keys and current values; settings page titles, descriptions and option text (both languages) | `ctx.configEditor` + the `ctx.locale.register` dictionaries compiled into Client bundles |
+For local development, use `link:<path to cloned repository>` in place of the GitHub package in step 1. Permanent deletion relies on the local JSONL session storage interfaces in DSH `0.3.0-rc.5`.
 
-A plugin row is split by *what matched*: its identity and docs belong to Resources, its config keys belong to Config.
+## What you can find
 
-## Features
+| Group | Searchable content | What opens |
+| --- | --- | --- |
+| Sessions | Titles, user and assistant messages, tool calls, results and other records, including archived and subagent sessions | A list of occurrences, or the conversation itself for an active title-only match |
+| Files | File paths and text inside registered workspaces | An excerpt and related sessions, with actions to copy the path or reveal the file |
+| Resources | Memories, skills, scheduled tasks, workspaces, and plugin names, descriptions and READMEs | Resource details, or the corresponding workspace, task panel or plugin page |
+| Config | Plugin config keys and current values, plus settings page titles, descriptions and options | In-page details with common secret fields masked |
 
-- **Five groups**: All / Sessions / Files / Resources / Config, each with a hit count; search covers session titles, message bodies and settings-page copy.
-- **Multi-term queries and ranking**: space-separated terms must all appear in one searchable field or file body; exact phrases rank first. Results are paged by relevance, time and workspace: up to 12 items per group, then up to 40 more per Load more. Refreshes keep already loaded results and the current selection.
-- **Open a session to browse occurrences**: a session result opens a context page with 40 numbered occurrences per page and selectable pages. Each hit shows speaker, timestamp and nearby text, and counts non-overlapping whole-message occurrences — five repeats count five; titles are excluded. Chat and tools & other are counted separately.
-- **Exact in-chat navigation**: selecting a chat excerpt opens the session, pages history through `ISession.loadThrough(seq)` until the matched event is loaded, highlights occurrences with the CSS Custom Highlight API and smooth-scrolls the selected one to the centre. With reduced motion it jumps directly.
-- **Floating find bar**: shown only in the matching main conversation. The magnifier edits the keyword; Enter or clicking it again refreshes the search with the same filters and keeps the current occurrence where possible. A new query searches all chat messages in the session. The arrows cycle occurrences chronologically.
-- **Folded and long-history fallback**: folded, unrendered or unreachable targets never stall the search; the bar shows a highlighted source excerpt instead, with bounded waits. Original messages recorded before compaction stay searchable, while model-only replacement copies are not counted twice.
-- **Archived sessions are read-only previews**: previewing never changes their archive state. Long excerpts expand and collapse in place, and text is selectable. Every chat match has its own **Restore and jump** action; title-only hits offer **Restore and open**. Only those actions restore a session.
-- **Tools & other are read-only previews**: tool calls, tool results, task lists and turn status are previewed and highlighted in the page with selectable text; they never open or restore a session.
-- **Filters** (Sessions and files only): workspace, time (Today / 7 / 30 / 180 days or a calendar range; Today follows the local date), archived, hit location (mine / assistant / tools & other) and file type. The filter row sits right-aligned below the search field.
-- **File details and related sessions**: copy a file's path or reveal it in the file manager. Related sessions list the total separately and show up to five; filename occurrences in chat and tools & other are counted separately, matched case-insensitively regardless of directory, with chat preferred for jumping. A tool-only reference opens the read-only preview and Back returns to the file details.
-- **Resources are actionable**: a workspace switches to it, a scheduled task opens the task panel, a plugin opens its page; memories and skills open in-panel details.
-- **UI**: lines, radii, button sizes and weights follow DSH's own controls. The Back button uses the official chevron icon and DSH theme colour. Clicking tabs or filter options with a pointer no longer pulls focus into the search field and lights it up. UI copy follows the DSH language setting (中文 / English).
-- **No model calls**: a local derived index and literal substring matching; requests use only the plugin's own loopback HTTP routes.
+Enter a keyword to search. For example, `release` matches `release checklist`. Space-separated terms must appear in the same searchable field or file body. Exact phrases rank first. Use workspace, date, archive state, match source and file type filters to narrow session or file results. Each group starts with up to 12 results. Open a group to load more.
 
-## Install
+## Find an exact match in a conversation
 
-The profile directory is `dsh-home/profiles/<profile>` (on Windows the default is `C:\Users\<you>\.dsh\profiles\desktop`).
+1. Select a session result to see up to 40 occurrences per page. Each row shows the speaker, time and surrounding text. Repeated hits within one message get separate rows.
+2. Select a chat match to open the conversation at that occurrence. The plugin loads older messages as needed and highlights the matched text. Use the floating find bar to jump between matches or change the query for the current conversation. For folded or unavailable messages, the bar shows a highlighted source excerpt.
+3. Preview archived conversations in place. To return to the conversation, choose **Restore and jump** for a chat match or **Restore and open** for a title-only match. For subagent results, the preview identifies linked sessions that must be restored.
 
-### Local link (development)
+**Tools & other** has a separate count. Tool calls, tool results, task lists and turn status are available as selectable, read-only previews.
 
-```bash
-git clone https://github.com/Zeroux789/dsh-global-search.git
-cd <profile directory>
-pnpm add link:<cloned path>
-```
+![Session match details with numbered highlighted snippets, separate chat and tool counts, and a jump action](docs/images/matches-en.png)
 
-### Straight from GitHub
+*Match details with sample data.*
 
-```bash
-cd <profile directory>
-pnpm add github:Zeroux789/dsh-global-search#v0.2.0
-```
+### Find conversations about a file
 
-Either way, add the package name to that directory's `package.json`:
+Open a file result to see the total number of related sessions and up to five entries. References match by filename, ignoring case and directory. Chat and tool occurrences have separate counts. Selecting a related session jumps to chat when available. Tool-only references open a read-only preview. **Back** returns to the file details.
 
-```json
-"dsh": { "profile": { "bundles": ["dsh-global-search"] } }
-```
+## Manage sessions by workspace
 
-Restart DSH. The icon shows up in the top-left icon rail, next to Plugins and Scheduled tasks.
+Select **Manage sessions** at the top right of Search, or right-click a workspace or session in the sidebar and choose **Manage sessions**. All three entry points open the cross-workspace list.
 
-## Usage
+1. Filter by archive state, workspace, title, directory or session ID. Enable **Show blank sessions** to include blank entries.
+2. Select individual sessions, a whole workspace or all filtered results. Select-all includes collapsed rows and rows beyond the visible list. Changing filters clears the selection. Click a subagent count to expand read-only details for all descendants.
+3. Choose **Archive** or **Restore**. The session context menu also offers **Permanently delete session** for one session. When deleting multiple sessions, type the selected session count on the confirmation page. For example, enter `3` for three selected sessions with five associated subagents.
 
-- Search includes session titles. Space-separated terms must appear together in one searchable field or file body. Exact phrases get priority.
-- Each group starts with up to 12 items. Select a group and use Load more for up to 40 further matches at a time. After three minutes or a new search, loading more refreshes the results.
-- Archived sessions open in a read-only preview. Common secret fields are masked in plugin configuration. File contents and chat messages may still contain sensitive text.
+**Permanent deletion cannot be undone and includes every descendant of a selected parent session.** It removes session logs, dedicated directories and associated records. Project files are kept. The plugin skips the entire group if a member is busy, locked, changed or unverifiable. Use **Refresh** to review current state before retrying.
 
-### Manage sessions
+![Session manager showing workspace groups, an expanded subagent list and bulk action buttons](docs/images/manage-en.png)
 
-Open **Manage sessions** from the top right of Search or by right-clicking a workspace or session in the sidebar. All three entry points open the same list of sessions across all workspaces.
+*Session manager with sample data.*
 
-Groups follow the sidebar workspace order. Filter by archive state, workspace name, title, directory or ID. Each workspace checkbox selects every matching row in that group, including collapsed rows. The top checkbox selects all matches within the current scope. Collapsing a group keeps selections. Changing filters clears them.
+## Search scope and limits
 
-Click the subagent count to see read-only details for all levels of descendants. You can’t open, select or manage individual children in Session Manager. Filtering by a child’s title or ID shows its parent. Archive filters follow the parent. Subagents whose parents are missing appear separately for cleanup. Global Search still indexes subagent content.
+- File content scanning covers registered workspaces, skips dependency and build directories, and reads files up to 384 KiB. The UI flags incomplete scans of large workspaces.
+- Global search indexes up to 4,000 tool and other records per session and the first 900 characters of each tool result. The match detail page reads the full records.
+- The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. Chat and file contents may contain sensitive text.
+- In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to switch groups and `Esc` to go back or clear the query.
 
-Untitled sessions use the first available user message as their label. Blank, untitled sessions are hidden and excluded from selection by default. Turn on **Show blank sessions** beside the archive filters to include them, or enter a full session ID to find one directly.
-
-The sidebar's permanent deletion action opens a compact confirmation next to the menu. Click outside or press Esc to cancel. **Deletion includes all nested subagents and cannot be undone.** The confirmation shows both counts. For three selected sessions with five subagents, type only `3` and click **Delete permanently**.
-
-The deletion adapter targets local DSH 0.3.0-rc.5 JSONL storage. Sessions changed since the list loaded are skipped. Refresh and review them again. Busy, locked or unverifiable sessions are also skipped. On Windows, a redirected DSH home requires write locks on both the configured and physical paths.
-
-If the subagent list changes or any member fails verification, deletion skips the entire group. Deletion removes the session directories, associated caches and workspace references. Project files, unselected forks and side conversations are retained.
-
-The plugin stages deletions outside session storage on the same volume. After an interruption, plugin startup restores uncommitted moves and finishes committed cleanup. If another directory occupies the original path, the plugin keeps both copies and logs a warning. Quick and batch deletion skip affected groups until recovery completes. Sessions with cyclic parent links remain visible as read-only entries.
-
-Global Search and file references respect archived ancestors. Previewing a child leaves it archived. The restore button identifies when a parent or multiple linked sessions need restoring before the matching child opens. A partial restore keeps the preview open, reports progress and lets you retry just the remaining sessions.
-
-Search and management use DSH's registered workspace membership first. Unassigned sessions fall back to the deepest containing workspace. Refresh in the manager rereads session titles.
-
-| Action | Effect |
-|---|---|
-| Click the sidebar icon | Opens the search page in the main area |
-| Type | Searches after a 220 ms debounce |
-| `↑` `↓` | Move the selection |
-| `Enter` | Open the selected result |
-| `Tab` | Cycle through the five groups |
-| `Esc` | Go back one level in details or clear the query and stay on the search page |
-
-This plugin **binds no keyboard shortcut**; `Ctrl/Cmd + K` is the harness' own workspace search.
-
-## Architecture
-
-```
-lib/index.js           Host: routes + orchestration (four searches in parallel)
-lib/session-index.js   Derived session index (CJK-tolerant, archived included)
-lib/session-find.js    Full event projection, multi-term matching, paged hits
-lib/file-search.js     Workspace file scan (deadline + size caps)
-lib/catalog.js         Plugin/config catalog (Loader rows + settings page text)
-lib/client-settings.js Extracts settings dictionaries from Client bundles
-lib/resources.js       Memories / skills / schedules / workspaces / plugins
-lib/text.js            Pure helpers: parsing, scoring, snippets, ranges
-lib/client.js          Client: search page, filters, detail pane, floating find bar and in-chat navigation
-```
-
-- Host and Client talk over the plugin's own HTTP routes (`/api/dsh-global-search/*`), loopback-only and gated by a marker header. typert `@Remote` is not used because a link-installed plugin cannot import official packages.
-- The session index is cached under `DSH_HOME/cache/dsh-global-search/`. It is derived data — delete it and it rebuilds.
-
-## Known limitations
-
-- Index v5 caches full user and assistant text locally. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
-- Folded or unrendered hits that cannot be highlighted in the conversation fall back to a highlighted source excerpt in the find bar. Navigation waits at most about 6 seconds (about 4.5 seconds for history and rendering, plus up to 1.5 seconds for the excerpt).
-- File search has a 1.6 s soft deadline and a directory depth cap; very large trees may be truncated (the UI says so).
-- File search only covers **registered workspaces** — not the whole disk, and not the harness' own data directory.
-- A config hit shows its detail inside the page; it does not navigate the Settings page for you, because the Client exposes no settings navigation API.
-
-More detail: [`docs/DETAIL.en.md`](docs/DETAIL.en.md).
-
-## License
-
-[MIT](LICENSE)
+[Implementation and usage details](docs/DETAIL.en.md) · [MIT license](LICENSE)

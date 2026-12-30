@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — workspace session management / 按工作区管理会话
+
+- Manage sessions from the Search header or the sidebar's workspace and session context menus. Filter and select across workspaces, then archive, restore or permanently delete in bulk. The session context menu also offers single-session deletion. / 从搜索页右上角或侧栏工作区、会话的右键菜单打开「会话管理」，跨工作区筛选和选择，批量归档、恢复或永久删除。会话右键菜单也支持单独删除。
+- Expand linked subagents as a read-only tree. A verified parent deletion includes all descendants. Deletion checks session revisions and write locks and skips the whole group when any member changes or cannot be verified. / 展开父会话可查看各级子代理的只读详情。永久删除父会话时会一并删除其下所有子代理。删除前核对会话版本和写入锁；任一成员发生变化或无法核验时跳过整组。
+- Recover interrupted deletions at plugin startup. Affected groups stay protected until recovery finishes. Permanent deletion is for verified local JSONL sessions on DSH `0.3.0-rc.5`. / 插件在启动时尝试恢复中断的删除操作，恢复完成前会保护受影响的会话组。永久删除适用于 DSH `0.3.0-rc.5` 中通过核验的本地 JSONL 会话。
+- Search and file references account for archived ancestors. Restoring a subagent match can restore multiple linked sessions, and retries only process sessions still archived. Search and management now prefer registered workspace membership. / 会话搜索和文件关联会识别归档的父会话。恢复子代理命中时可恢复多个关联会话，重试只处理仍处于归档状态的会话。搜索和管理优先使用登记的工作区归属。
+- The Search header links to GitHub, and the copy-path button gives clearer feedback. / 搜索页标题栏新增 GitHub 入口，复制路径按钮的操作反馈更清晰。
+
+Install or upgrade with `pnpm add github:Zeroux789/dsh-global-search#v0.3.0` in the active DSH profile, then restart DSH. / 在当前 DSH profile 下执行 `pnpm add github:Zeroux789/dsh-global-search#v0.3.0` 安装或升级，然后重启 DSH。
+
 ## 0.2.0 — per-occurrence search, in-chat navigation and DSH-aligned UI
 
 Second public release. Session search grows from opening a session with a best-effort DOM highlight into full-session occurrence counts, exact per-occurrence navigation and an editable in-chat find bar; the search surface is restyled to DSH's own controls.
