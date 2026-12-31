@@ -1,11 +1,19 @@
 # 更新日志 · Changelog
 
-## 主分支 · Unreleased
+## [0.3.2](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.1...v0.3.2) · 文档与许可更新 / Documentation and licensing
 
-- 项目许可由 MIT 改为 [Apache-2.0](LICENSE)。已发布的 `v0.3.1` 标签不变，DeepSeek 返回图标的 MIT 许可保留在 [NOTICE](NOTICE)。
-- 重写中英文简介，加入脱敏界面图、与 DSH 官方侧栏搜索的对比，以及按使用场景组织的操作说明。
+本次更新不改变插件功能。最低要求仍为 DSH `0.4.0-rc.2`。
 
-The main branch now uses [Apache-2.0](LICENSE). The `v0.3.1` tag is unchanged. The DeepSeek back icon retains its MIT terms in [NOTICE](NOTICE). Both READMEs now include a redacted interface illustration, a comparison with built-in search and task-based examples.
+- 项目自 `v0.3.2` 起采用 [Apache-2.0](LICENSE)。`v0.3.1` 仍使用 MIT 许可，DeepSeek 返回图标的原始 MIT 许可见 [NOTICE](NOTICE)。
+- 中英文 README 新增脱敏界面图和与 DSH 官方侧栏搜索的对比，按场景介绍正文定位、文件关联和跨工作区会话管理。
+
+This release keeps the same plugin behavior and requires DSH `0.4.0-rc.2` or later. Version `0.3.2` adopts [Apache-2.0](LICENSE). Version `0.3.1` and the [DeepSeek back icon](NOTICE) retain their MIT terms. Both READMEs now include a redacted interface illustration, a comparison with built-in search and task-based examples.
+
+在当前 DSH profile 目录运行以下命令，然后重启 DSH。Run this command in the active DSH profile and restart DSH.
+
+```bash
+pnpm add github:Zeroux789/dsh-global-search#v0.3.2
+```
 
 ## [0.3.1](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.0...v0.3.1) · 思考内容搜索与会话详情提速
 

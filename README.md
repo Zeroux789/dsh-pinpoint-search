@@ -2,7 +2,7 @@
 
 **中文** · [English](README.en.md) · [安装](#安装与升级) · [更新日志](CHANGELOG.md) · [操作手册](docs/DETAIL.md)
 
-[![稳定版](https://img.shields.io/badge/插件-v0.3.1-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.1)
+[![稳定版](https://img.shields.io/badge/插件-v0.3.2-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.2)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![许可](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![检查](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml)
@@ -34,7 +34,7 @@
 需要 **DSH `0.4.0-rc.2` 或更高版本**。在当前 DSH profile 目录 `DSH_HOME/profiles/<profile>` 中执行以下命令。Windows 桌面版默认目录是 `%USERPROFILE%\.dsh\profiles\desktop`。
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.1
+pnpm add github:Zeroux789/dsh-global-search#v0.3.2
 ```
 
 首次安装时，在该目录的 `package.json` 中将 `dsh-global-search` 加入 `dsh.profile.bundles` 数组，保留原有条目。升级时可跳过这一步。
@@ -101,4 +101,4 @@ pnpm add github:Zeroux789/dsh-global-search#v0.3.1
 
 ## 许可
 
-当前主分支采用 [Apache-2.0](LICENSE)。已发布的 [v0.3.1](https://github.com/Zeroux789/dsh-global-search/blob/v0.3.1/LICENSE) 保留 MIT 许可。内嵌的 DeepSeek 返回图标遵循其原始 [MIT 许可](NOTICE)。
+自 `v0.3.2` 起，项目采用 [Apache-2.0](LICENSE)。已发布的 [v0.3.1](https://github.com/Zeroux789/dsh-global-search/blob/v0.3.1/LICENSE) 保留 MIT 许可。内嵌的 DeepSeek 返回图标遵循其原始 [MIT 许可](NOTICE)。

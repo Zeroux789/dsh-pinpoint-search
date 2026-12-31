@@ -2,7 +2,7 @@
 
 **English** · [中文](README.md) · [Install](#install-or-upgrade) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
-[![Stable](https://img.shields.io/badge/plugin-v0.3.1-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.1)
+[![Stable](https://img.shields.io/badge/plugin-v0.3.2-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.2)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Checks](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml)
@@ -34,7 +34,7 @@ This comparison covers the sidebar and built-in SQLite search in [DSH 0.4.0-rc.2
 Requires **DSH `0.4.0-rc.2` or later**. Run the command in the active profile directory, `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.1
+pnpm add github:Zeroux789/dsh-global-search#v0.3.2
 ```
 
 For a new installation, add `dsh-global-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
@@ -101,4 +101,4 @@ You can also delete one session from its context menu. The plugin skips the whol
 
 ## License
 
-The current main branch uses [Apache-2.0](LICENSE). The published [v0.3.1](https://github.com/Zeroux789/dsh-global-search/blob/v0.3.1/LICENSE) tag retains its MIT license. The inlined DeepSeek back icon retains its [MIT license](NOTICE).
+Starting with `v0.3.2`, this project uses [Apache-2.0](LICENSE). The published [v0.3.1](https://github.com/Zeroux789/dsh-global-search/blob/v0.3.1/LICENSE) tag retains its MIT license. The inlined DeepSeek back icon retains its [MIT license](NOTICE).
