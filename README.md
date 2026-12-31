@@ -1,11 +1,13 @@
-# DSH 全局搜索
+# dsh-pinpoint-search
+
+**全局搜索 · 快速定位会话与文件**
 
 **中文** · [English](README.en.md) · [安装](#安装与升级) · [功能对比](#和官方搜索有什么区别) · [会话管理](#跨工作区管理会话) · [更新日志](CHANGELOG.md) · [操作手册](docs/DETAIL.md)
 
-[![稳定版](https://img.shields.io/badge/插件-v0.3.2-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.2)
+[![稳定版](https://img.shields.io/badge/插件-v0.3.3-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.3)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![许可](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![检查](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml)
+[![检查](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
 
 **还记得当时说了什么，却忘了在哪个会话里？** 在 DeepSeek Harness 里搜几个字，先看每一处匹配的上下文，再点「跳到这里」，直接回到那句话。
 
@@ -13,7 +15,7 @@
 
 ![DSH 左侧栏的全局搜索入口，以及搜索框、分类、筛选器和右上角的会话管理](docs/images/overview-zh.png)
 
-*从左侧栏打开「全局搜索」，右上角进入「会话管理」。界面图已脱敏。*
+*从左侧栏打开「Pinpoint 搜索」，右上角进入「会话管理」。界面图已脱敏。*
 
 ## 和官方搜索有什么区别？
 
@@ -21,7 +23,7 @@
 
 **在一个列表里管理多个工作区的会话。** 想把几个项目里已经结束的讨论收起来？打开[会话管理](#跨工作区管理会话)，跨工作区勾选需要的会话，一次归档。之后可以按条件筛选并批量恢复。
 
-| 你想做什么 | DSH 官方侧栏搜索 | DSH 全局搜索 |
+| 你想做什么 | DSH 官方侧栏搜索 | Pinpoint 搜索 |
 | --- | --- | --- |
 | **定位到正文中的某一处** | 按会话显示高亮摘要，点击打开会话，不能在结果里选择跳到第几处 | **每处匹配单独编号**，看过上下文就能直接跳到对应段落，在会话内继续找上一处或下一处 |
 | **批量整理会话** | 可单独归档、恢复，也可从工作区菜单归档该工作区的全部会话 | **跨工作区筛选和多选**，批量归档、恢复或永久删除，展开查看关联的子代理与侧边对话 |
@@ -38,12 +40,12 @@
 需要 **DSH `0.4.0-rc.2` 或更高版本**。在当前 DSH profile 目录 `DSH_HOME/profiles/<profile>` 中执行以下命令。Windows 桌面版默认目录是 `%USERPROFILE%\.dsh\profiles\desktop`。
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.2
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.3
 ```
 
-首次安装时，在该目录的 `package.json` 中将 `dsh-global-search` 加入 `dsh.profile.bundles` 数组，保留原有条目。升级时可跳过这一步。
+首次安装时，在该目录的 `package.json` 中将 `dsh-pinpoint-search` 加入 `dsh.profile.bundles` 数组，保留原有条目。升级时可跳过这一步。
 
-重启 DSH，在左侧栏点击「全局搜索」。首次启动会在后台建立索引。
+重启 DSH，在左侧栏点击「Pinpoint 搜索」。首次启动会在后台建立索引。
 
 ## 三种常用找法
 
@@ -107,7 +109,7 @@ pnpm add github:Zeroux789/dsh-global-search#v0.3.2
 
 ## 范围与隐私
 
-- **本地索引**位于 `DSH_HOME/cache/dsh-global-search/`，包含正文、已记录的思考文本和部分工具记录。请勿公开分享，可删除后重建。
+- **本地索引**位于 `DSH_HOME/cache/dsh-pinpoint-search/`，包含正文、已记录的思考文本和部分工具记录。请勿公开分享，可删除后重建。
 - **工具记录**每个会话最多索引 4,000 条，单条工具结果最多索引前 900 个字符。`≥` 表示已知下限，点击「工具等」或「查找工具记录」可核对完整记录。
 - **文件扫描**仅覆盖已注册工作区，单文件内容上限 384 KiB，跳过依赖和构建目录。扫描不完整时界面会提示。
 

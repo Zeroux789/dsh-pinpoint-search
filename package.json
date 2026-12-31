@@ -1,24 +1,24 @@
 {
-  "name": "dsh-global-search",
-  "version": "0.3.2",
+  "name": "dsh-pinpoint-search",
+  "version": "0.3.3",
   "type": "module",
-  "description": "Global search for DeepSeek Harness — full-session CJK-aware search with per-occurrence navigation, workspace files, resources, settings and bulk session management. 全局搜索：逐处定位会话、文件、资源与配置，支持批量管理会话，零模型调用。",
+  "description": "全局搜索 · 快速定位会话与文件。Global search for DeepSeek Harness — full-session CJK-aware search with per-occurrence navigation, workspace files, resources, settings and bulk session management. 逐处定位会话、文件、资源与配置，支持批量管理会话，零模型调用。",
   "keywords": [
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
-    "global-search",
+    "pinpoint-search",
     "search",
     "cjk"
   ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Zeroux789/dsh-global-search.git"
+    "url": "git+https://github.com/Zeroux789/dsh-pinpoint-search.git"
   },
-  "homepage": "https://github.com/Zeroux789/dsh-global-search#readme",
+  "homepage": "https://github.com/Zeroux789/dsh-pinpoint-search#readme",
   "bugs": {
-    "url": "https://github.com/Zeroux789/dsh-global-search/issues"
+    "url": "https://github.com/Zeroux789/dsh-pinpoint-search/issues"
   },
   "main": "lib/index.js",
   "exports": {

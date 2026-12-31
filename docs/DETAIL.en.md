@@ -1,4 +1,6 @@
-# Global search
+# Pinpoint Search
+
+**Global search for DeepSeek Harness · Find conversations and files fast**
 
 A sidebar entry that opens the search page in the main area.
 
@@ -109,7 +111,7 @@ Counts represent non-overlapping occurrences in message text. Repeats count sepa
 
 ## Index and cache
 
-The first launch builds the session index in the background (the panel footer shows progress) and writes it to `DSH_HOME/cache/dsh-global-search/`. Later launches read the cache and rebuild only changed sessions: persisted sessions are keyed by their `sessionPersistence` revision, live sessions refresh periodically.
+The first launch builds the session index in the background (the panel footer shows progress) and writes it to `DSH_HOME/cache/dsh-pinpoint-search/`. Later launches read the cache and rebuild only changed sessions: persisted sessions are keyed by their `sessionPersistence` revision, live sessions refresh periodically.
 
 The index is derived data: deleting the cache directory is safe and regenerates it.
 

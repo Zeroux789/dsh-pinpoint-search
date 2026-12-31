@@ -782,6 +782,23 @@ function client(extra = {}, hooks = {}) {
   return api
 }
 
+test('Pinpoint Search imports existing history only once and respects a cleared list', () => {
+  const oldKey = 'dsh-global-search:history'
+  const key = 'dsh-pinpoint-search:history'
+  const data = new Map([[oldKey, '["鲸鱼"]']])
+  const localStorage = {
+    getItem: k => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+    removeItem: k => data.delete(k),
+  }
+  assert.deepEqual([...client({ localStorage }).store.get().history], ['鲸鱼'])
+  assert.equal(data.get(key), '["鲸鱼"]')
+  assert.equal(data.has(oldKey), false)
+  data.set(key, '[]')
+  data.set(oldKey, '["old"]')
+  assert.equal(client({ localStorage }).store.get().history.length, 0)
+})
+
 async function mountedManager(rows, workspaces = [], target = {}, extra = {}) {
   const calls = []
   const values = []
@@ -992,10 +1009,10 @@ test('deletion reconciles retained child views once, restores failed detachments
   await api.syncDeletion(ctx, { removed: ['gone'], detached: ['p'] }, 'p')
   assert.deepEqual(events, ['refresh'])
   events.length = 0
-  ctx.layout = { panelInfo: { getSnapshot: () => ({ activePanelId: 'global-search' }) },
+  ctx.layout = { panelInfo: { getSnapshot: () => ({ activePanelId: 'pinpoint-search' }) },
     selectPanel: id => events.push(id) }
   await api.syncDeletion(ctx, { removed: ['other'], detached: ['p'] }, 'p')
-  assert.deepEqual(events, ['clear', 'global-search', 'refresh'])
+  assert.deepEqual(events, ['clear', 'pinpoint-search', 'refresh'])
 })
 
 test('selection styles cover reading surfaces without enabling the entire preview or result row', () => {
@@ -1111,7 +1128,7 @@ function nativeMenus() {
   plugin.apply({
     locale: { getSnapshot: () => ({ active: 'zh' }) },
     slots: { inject: (_, register) => register(), register: (slot, render) => {
-      if (slot.id === 'global-search.manage') overlay = render
+      if (slot.id === 'pinpoint-search.manage') overlay = render
       if (slot.name === 'contextMenu.icon') icons[slot.key] = render
     } },
     contextMenus: { register: menu => { menus[menu.target] = menu } }, effect: fn => fn(),

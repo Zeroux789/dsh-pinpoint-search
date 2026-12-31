@@ -1,19 +1,21 @@
-# Global Search for DeepSeek Harness
+# dsh-pinpoint-search
+
+**Global search for DeepSeek Harness · Find conversations and files fast**
 
 **English** · [中文](README.md) · [Install](#install-or-upgrade) · [Compare](#how-does-it-compare-with-built-in-search) · [Manage sessions](#manage-sessions-across-workspaces) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
-[![Stable](https://img.shields.io/badge/plugin-v0.3.2-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.2)
+[![Stable](https://img.shields.io/badge/plugin-v0.3.3-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.3)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Checks](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml)
+[![Checks](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
 
 **Remember the phrase but forgot the conversation?** Search a few words, read the context around each occurrence, then choose **Jump here** to return to the exact passage.
 
 The same search box covers workspace files, memories, skills, plugins and settings. Searches run locally without model calls.
 
-![Global Search in the DSH sidebar, with search categories, filters and the session manager](docs/images/overview-zh.png)
+![Pinpoint Search in the DSH sidebar, with search categories, filters and the session manager](docs/images/overview-zh.png)
 
-*Open Global Search from the left sidebar. Manage sessions is at the top right. This illustration uses a redacted screenshot of the Chinese interface.*
+*Open Pinpoint Search from the left sidebar. Manage sessions is at the top right. This illustration uses a redacted screenshot of the Chinese interface.*
 
 ## How does it compare with built-in search?
 
@@ -21,7 +23,7 @@ The same search box covers workspace files, memories, skills, plugins and settin
 
 **Manage conversations across workspaces.** Finished work on several projects? Open [Manage sessions](#manage-sessions-across-workspaces), select just the conversations you want to put away and archive them together. You can filter and restore them in bulk later.
 
-| Task | DSH sidebar search | Global Search |
+| Task | DSH sidebar search | Pinpoint Search |
 | --- | --- | --- |
 | **Locate a passage** | Opens the session from a highlighted excerpt, without a choice of individual occurrences | **Numbers every chat occurrence**. Preview the surrounding text, jump to the exact paragraph and move between matches in the conversation |
 | **Organize sessions** | Archive or restore individual sessions, or archive an entire workspace's sessions from its menu | **Filter and select across workspaces** to archive, restore or permanently delete in bulk. Expand linked subagents and side conversations |
@@ -38,12 +40,12 @@ The same search box covers workspace files, memories, skills, plugins and settin
 Requires **DSH `0.4.0-rc.2` or later**. Run the command in the active profile directory, `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.2
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.3
 ```
 
-For a new installation, add `dsh-global-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
+For a new installation, add `dsh-pinpoint-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
 
-Restart DSH and select **Global search** in the left sidebar. The index builds in the background on first launch.
+Restart DSH and select **Pinpoint Search** in the left sidebar. The index builds in the background on first launch.
 
 ## Three ways to find what you need
 
@@ -107,7 +109,7 @@ You can also delete one session from its context menu. The plugin skips the whol
 
 ## Scope and privacy
 
-- **Local index.** `DSH_HOME/cache/dsh-global-search/` contains chat text, recorded thinking and some tool records. Keep it private. You can delete the cache to rebuild it.
+- **Local index.** `DSH_HOME/cache/dsh-pinpoint-search/` contains chat text, recorded thinking and some tool records. Keep it private. You can delete the cache to rebuild it.
 - **Tools.** The index covers up to 4,000 tool and other records per session and the first 900 characters of each tool result. `≥` marks a lower bound. Select **Tools & other** or **Search tool records** to check complete records.
 - **Files.** Content scans cover registered workspaces, skip dependencies and build output, and read files up to 384 KiB. The interface flags incomplete scans.
 

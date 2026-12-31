@@ -1,6 +1,14 @@
 # 更新日志 · Changelog
 
-## [0.3.2](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.1...v0.3.2) · 文档与许可更新 / Documentation and licensing
+## [0.3.3](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.2...v0.3.3) · Pinpoint Search
+
+**全局搜索 · 快速定位会话与文件**
+
+插件和 GitHub 仓库统一更名为 `dsh-pinpoint-search`。侧栏入口为「Pinpoint 搜索」。
+
+The plugin and repository are now named `dsh-pinpoint-search`. Open **Pinpoint Search** in the sidebar.
+
+## [0.3.2](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.1...v0.3.2) · 文档与许可更新 / Documentation and licensing
 
 - 项目采用 [Apache-2.0](LICENSE)。
 - 中英文 README 新增脱敏界面图和官方侧栏搜索对比，介绍如何逐处定位正文、从文件找回讨论，以及跨工作区批量管理会话。
@@ -10,10 +18,10 @@ The project uses [Apache-2.0](LICENSE). Both READMEs include a redacted interfac
 在当前 DSH profile 目录运行以下命令，然后重启 DSH。Run this command in the active DSH profile and restart DSH.
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.2
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.2
 ```
 
-## [0.3.1](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.0...v0.3.1) · 思考内容搜索与会话详情提速
+## [0.3.1](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.0...v0.3.1) · 思考内容搜索与会话详情提速
 
 **升级前请确认 DSH 版本至少为 `0.4.0-rc.2`。** 此版本适配新版工作区和侧边对话接口。
 
@@ -48,7 +56,7 @@ pnpm add github:Zeroux789/dsh-global-search#v0.3.2
 Run this command in the active DSH profile and restart DSH. For a new installation, see the [setup guide](README.en.md#install-or-upgrade).
 
 ```bash
-pnpm add github:Zeroux789/dsh-global-search#v0.3.1
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.1
 ```
 
 ## 0.3.0 — workspace session management / 按工作区管理会话
@@ -59,7 +67,7 @@ pnpm add github:Zeroux789/dsh-global-search#v0.3.1
 - Search and file references account for archived ancestors. Restoring a subagent match can restore multiple linked sessions, and retries only process sessions still archived. Search and management now prefer registered workspace membership. / 会话搜索和文件关联会识别归档的父会话。恢复子代理命中时可恢复多个关联会话，重试只处理仍处于归档状态的会话。搜索和管理优先使用登记的工作区归属。
 - The Search header links to GitHub, and the copy-path button gives clearer feedback. / 搜索页标题栏新增 GitHub 入口，复制路径按钮的操作反馈更清晰。
 
-Install or upgrade with `pnpm add github:Zeroux789/dsh-global-search#v0.3.0` in the active DSH profile, then restart DSH. / 在当前 DSH profile 下执行 `pnpm add github:Zeroux789/dsh-global-search#v0.3.0` 安装或升级，然后重启 DSH。
+Install or upgrade with `pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.0` in the active DSH profile, then restart DSH. / 在当前 DSH profile 下执行 `pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.0` 安装或升级，然后重启 DSH。
 
 ## 0.2.0 — per-occurrence search, in-chat navigation and DSH-aligned UI
 
@@ -95,7 +103,7 @@ Second public release. Session search grows from opening a session with a best-e
 **Upgrade notes / 升级说明**
 
 - The first launch rebuilds the derived index as v5. The cache under `DSH_HOME/cache/dsh-global-search/` is safe to delete. / 首次启动会重建 v5 派生索引；`DSH_HOME/cache/dsh-global-search/` 下的缓存可随时删除。
-- Install this version with `github:Zeroux789/dsh-global-search#v0.2.0` and restart DSH. / 使用 `github:Zeroux789/dsh-global-search#v0.2.0` 安装后重启 DSH。
+- Install this version with `github:Zeroux789/dsh-pinpoint-search#v0.2.0` and restart DSH. / 使用 `github:Zeroux789/dsh-pinpoint-search#v0.2.0` 安装后重启 DSH。
 
 ## 0.1.1 — first public release
 

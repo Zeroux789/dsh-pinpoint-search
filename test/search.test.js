@@ -272,7 +272,7 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   async function call(path, body) {
     const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), {
       socket: { remoteAddress: '127.0.0.1' }, method: 'POST',
-      headers: { 'x-dsh-global-search': '1', 'content-type': 'application/json' },
+      headers: { 'x-dsh-pinpoint-search': '1', 'content-type': 'application/json' },
     })
     let result
     await routes.get(path)(req, { writeHead(code) { assert.equal(code, 200) }, end(data) { result = JSON.parse(data) } })
