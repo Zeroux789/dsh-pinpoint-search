@@ -40,6 +40,8 @@ The empty search page and session manager show DSH and plugin versions. Local ch
 
 Enter a keyword to search. For example, `release` matches `release checklist`. Space-separated terms must appear in the same searchable field or file body. Exact phrases rank first. Use workspace, date, archive state, match source and file type filters to narrow session or file results. Each group starts with up to 12 results. Open a group to load more.
 
+**All** shows sessions, resources and settings first. Workspace files appear below them as soon as the scan finishes. **Click to open** takes you to a page such as a plugin page. **Jump here** locates the exact occurrence in the conversation.
+
 ## Find an exact match in a conversation
 
 1. Select a session result to see up to 40 occurrences per page. Each row shows the speaker, time and surrounding text. Repeated hits within one message get separate rows.
@@ -76,7 +78,7 @@ Select **Manage sessions** at the top right of Search, or right-click a workspac
 
 - File content scanning covers registered workspaces, skips dependency and build directories, and reads files up to 384 KiB. The UI flags incomplete scans of large workspaces.
 - Global search indexes up to 4,000 tool and other records per session and the first 900 characters of each tool result. The match detail page reads the full records.
-- The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. The first launch after upgrading rebuilds the index. Thinking search uses DSH's index when available. Live sessions, long blocks and local fallback can store thinking text in the plugin cache. Keep the cache private.
+- The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. The local cache holds chat, thinking and some tool text. The first launch after upgrading fills in thinking for sessions previously delegated to DSH search. Keep the cache private.
 - In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to switch groups and `Esc` to go back or clear the query.
 
 [Implementation and usage details](docs/DETAIL.en.md) · [MIT license](LICENSE)

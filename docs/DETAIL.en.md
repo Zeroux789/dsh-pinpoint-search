@@ -15,11 +15,11 @@ A sidebar entry that opens the search page in the main area.
 
 A plugin row is split by *what matched*: its identity and docs land in Resources, its config keys and values land in Config.
 
-## How DSH full-text search is used
+## Session search and file scans
 
-DSH `0.4.0-rc.2` supports CJK substring searches. When available, `sessionSearch` narrows historical thinking searches to candidate sessions using its `thinking` field. The plugin verifies counts and highlights against the original `reasoning` blocks. Incomplete indexes, capped results and service failures trigger local verification, which may take longer the first time.
+The plugin builds a local index from DSH's `sessionQuery`. Searches run against chat, thinking and tool records in memory. Opening match details reads the selected conversation for exact occurrences and highlights. Responses and thinking count separately. Only recorded `reasoning` text is included, excluding redacted blocks, signatures and context replacement copies.
 
-The plugin keeps its chat and tool index for occurrence navigation and file references. Thinking and response text in the same message count separately. Redacted blocks, signatures and context replacement copies are excluded.
+**All** returns sessions, resources and settings first and appends files when the scan finishes. Changing the query cancels the preceding scan. **Click to open** indicates page navigation. **Jump here** locates a specific chat occurrence.
 
 ## Where the settings page text comes from
 
@@ -89,7 +89,7 @@ Filters only narrow Sessions and files, therefore the filter row is hidden entir
 
 ### Interaction
 
-- Type to search (220 ms debounce); `↑` `↓` to move, `Enter` to open, `Tab` to cycle All / Sessions / Files / Resources / Config.
+- Type to search (120 ms debounce); `↑` `↓` to move, `Enter` to open, `Tab` to cycle All / Sessions / Files / Resources / Config.
 - In details, **Back** or `Esc` returns to the previous level. In results, both clear the query and focus the search field, just like **Clear**. The tab, filters and recent searches stay intact. **Back** disappears when the query is empty.
 - The search page fills the main area on its own, so the sidebar and every other control stay usable.
 - An empty query shows recent searches (12 entries in local storage, each removable, or clear all).
@@ -115,7 +115,7 @@ The index is derived data: deleting the cache directory is safe and regenerates 
 
 ## Known limitations
 
-- The first launch rebuilds the v6 index. It caches full user and assistant text locally. Live sessions, long messages and local fallback may also cache thinking text. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
+- The v6 index caches full user messages, replies and thinking locally. On upgrade, sessions previously delegated to DSH for thinking search are reindexed. Complete v6 caches remain usable. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
 - File content search has a 1.6 s soft deadline and a depth cap; very large trees may be truncated (the panel says so).
 - A config hit shows its detail inside the page; it does not navigate the Settings page for you.
 - The HTTP routes accept loopback callers only and require the plugin's own marker header.

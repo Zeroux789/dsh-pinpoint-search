@@ -196,9 +196,10 @@ test('selection follows file paths and resource IDs or clears if the selected re
   const payload = { files: [file('a'), file('b')], resources: [resource('a')] }
   const next = { files: [file('b'), file('c')], resources: [resource('b'), resource('a')] }
   const state = { ...api.store.get(), payload }
-  assert.equal(api.restoredCursor({ ...state, cursor: 1 }, next), 0)
-  assert.equal(api.restoredCursor({ ...state, cursor: 2 }, next), 3)
-  assert.equal(api.restoredCursor({ ...state, cursor: 0 }, next), -1)
+  // File results append after in-memory results on the All tab.
+  assert.equal(api.restoredCursor({ ...state, cursor: 2 }, next), 2)
+  assert.equal(api.restoredCursor({ ...state, cursor: 0 }, next), 1)
+  assert.equal(api.restoredCursor({ ...state, cursor: 1 }, next), -1)
 })
 
 test('today and a single calendar day use the same local midnight boundaries', () => {
@@ -661,7 +662,7 @@ function client(extra = {}, hooks = {}) {
   runInNewContext(source.replace('    function SidebarGlyph({ size }) {',
     `    return { ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
         loadMore, switchTab, hostFilters, restoredCursor, searchCurrentSession, centerMatch, mainFlow, store,
-        activateItem, leaveDetail, SearchChrome, MatchList, DetailPane, ManagerDialog, showManager, placeConfirmation, COPY,
+        activateItem, leaveDetail, SearchChrome, ResultRow, ResourceRow, MatchList, DetailPane, ManagerDialog, showManager, placeConfirmation, COPY,
         syncDeletion, CopyPathButton, STYLE,
         mount: id => { mountedSession = id } }; function SidebarGlyph({ size }) {`), mock)
   return api
@@ -1569,4 +1570,65 @@ test('manager shows loaded checkout and blocks deletion on unsupported hosts wit
   assert.equal(button('归档').disabled, false)
   assert.ok(render().some(n => n.children.some(c => typeof c === 'string' && c.includes('bugKiller'))))
   assert.ok(render().some(n => n.children.some(c => typeof c === 'string' && c.includes('永久删除已停用'))))
+})
+
+test('All shows local results before files and discards obsolete file responses', async () => {
+  for (const replace of [false, true]) {
+    let release
+    const delayed = new Promise(resolve => { release = resolve })
+    const api = client({ fetch: async (url, opts) => {
+      const body = JSON.parse(opts.body)
+      if (body.scanFiles) {
+        assert.equal(body.snapshot, 'initial')
+        await delayed
+        return response({ files: [{ kind: 'file', path: 'late.txt' }], total: 21 })
+      }
+      assert.equal(body.deferFiles, true)
+      return response({ snapshot: body.query, sessions: sessionRows(2), filesPending: body.query === 'initial',
+        files: [], totals: { sessions: 2, files: 0 }, status: readyIndex })
+    } })
+    api.store.set({ surface: 'page', query: 'initial', tab: 'all' })
+    await api.runSearch('initial')
+    const first = api.store.get()
+    assert.equal(first.pending, false)
+    assert.equal(first.payload.filesPending, true)
+    assert.equal(first.payload.sessions.length, 2)
+    if (replace) {
+      api.store.set({ query: 'second' })
+      await api.runSearch('second')
+    } else api.store.set({ cursor: 1 })
+    release()
+    await new Promise(resolve => setImmediate(resolve))
+    const current = api.store.get()
+    assert.equal(current.payload.filesPending, false)
+    assert.equal(current.payload.totals.files, replace ? 0 : 21)
+    assert.equal(current.cursor, replace ? 0 : 1)
+    assert.equal(current.payload.snapshot, replace ? 'second' : 'initial')
+  }
+})
+
+test('page jump hint follows direct navigation, excludes preview-only rows and exact chat jumps', () => {
+  const api = client()
+  const opened = []
+  const ctx = { uiWorkspace: { openSession: id => opened.push(id), openWorkspace: id => opened.push(id) },
+    pluginNavigation: { openBundle: id => opened.push(id) }, layout: { selectPanel: id => opened.push(id) } }
+  const t = api.COPY.zh
+  const row = (item, host = ctx) => {
+    const view = item.kind === 'resource' ? api.ResourceRow : api.ResultRow
+    return view({ item, t, ctx: host, onActivate: target => api.activateItem(target, host, t) })
+  }
+  const hint = tree => nodes(tree).find(n => n.children.includes('点击跳转'))
+  for (const type of ['plugin', 'workspace', 'panel']) {
+    const item = { kind: 'resource', subtype: type, link: { type, value: type } }
+    assert.match(hint(row(item)).props.className, /dgs-match-action/)
+    assert.equal(hint(row(item, {})), undefined)
+    row(item).props.onClick()
+  }
+  assert.deepEqual(opened, ['plugin', 'workspace', 'panel'])
+  const title = { kind: 'session', sessionId: 's', titleOnly: true }
+  assert.ok(hint(row(title)))
+  for (const item of [{ ...title, archived: true }, { ...title, titleOnly: false }, { kind: 'file' },
+    { kind: 'resource', subtype: 'memory' }, { kind: 'setting-ui' }, { kind: 'setting' }]) {
+    assert.equal(hint(row(item)), undefined)
+  }
 })

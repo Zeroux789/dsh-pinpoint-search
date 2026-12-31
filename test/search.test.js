@@ -284,6 +284,21 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.equal(related.relatedSessionTotal, 95)
   assert.equal(related.sessions.length, 5)
   assert.ok(related.sessions.every(row => row.matches === 43 && row.otherMatches === 0))
+  const quick = await call('query', { query: '分页', kinds: ['sessions', 'files'], deferFiles: true, limit: 1 })
+  assert.equal(quick.filesPending, true)
+  assert.equal(quick.totals.sessions, 95)
+  assert.equal(quick.scanned, 0)
+  await writeFile(join(dir, '分页新增.txt'), 'demo')
+  const scan = { snapshot: quick.snapshot, group: 'files', scanFiles: true }
+  const later = await call('query', scan)
+  assert.equal(later.files.length, 1)
+  assert.ok(later.total >= 2)
+  const moreFiles = await call('query', { snapshot: quick.snapshot, group: 'files', offset: 1 })
+  assert.ok(moreFiles.rows.length)
+  const excluded = await call('query', { query: '分页', kinds: ['sessions', 'files'], deferFiles: true,
+    filters: { workspaceId: 'missing' } })
+  assert.equal((await call('query', { ...scan, snapshot: excluded.snapshot })).total, 0)
+  assert.ok((await call('query', scan)).expired)
   const first = await call('query', { query: '分页', kinds: ['sessions'] })
   assert.equal(first.scanned, 0)
   assert.equal(first.totals.sessions, 95)
@@ -373,45 +388,42 @@ test('default environment directories share a filter, support previews and avoid
   assert.deepEqual(hits.map(row => row.link), [{ type: 'workspace', value: 'ws' }])
 })
 
-test('official thinking candidates are verified, incomplete results fall back, live and oversized blocks stay local', async t => {
+test('local thinking persists, upgrades delegated v6 entries and never rereads logs on queries', async t => {
   const cacheDir = await temp(t)
   const reads = []
-  let mode = 'ready'
-  const service = {
-    capabilities: () => ({ enabled: true, indexedFields: ['thinking'], maxLimit: 50 }),
-    resolved: { extraction: { maxMessageBytes: 24 } },
-    async search(request) {
-      assert.deepEqual(request.fields, ['thinking'])
-      assert.equal(request.limit, 50)
-      if (mode === 'error') throw new Error('offline')
-      return { complete: mode !== 'partial', hasMore: mode === 'truncated', items: [{ sessionId: 'a' }] }
+  const headers = ['a', 'b', 'large', 'live'].map(id => ({ id }))
+  const sessionQuery = {
+    listSessions: () => headers.map(header => ({ header, live: header.id === 'live' })),
+    readSession(id) {
+      reads.push(id)
+      const text = id === 'large' ? 'large'.repeat(100) : id === 'a' ? 'a.txt a.txt' : id + '.txt'
+      return { events: [{ type: 'assistant/message', seq: 2, data: { message: { content: [{ type: 'reasoning', text }] } } }] }
     },
   }
-  const sessionQuery = { readSession(id) {
-    reads.push(id)
-    const text = id === 'large' ? 'large'.repeat(100) : id === 'a' ? 'a.txt a.txt' : id + '.txt'
-    return { events: [{ type: 'assistant/message', seq: 2, data: { message: { content: [{ type: 'reasoning', text }] } } }] }
-  } }
-  const options = { cacheDir, sessionQuery, sessionSearch: () => service }
+  const options = { cacheDir, sessionQuery, sessionPersistence: { list: () => headers.map(header => ({ header, revision: 'r' })) } }
   const idx = new SessionIndex(options)
   await idx.loadCache()
-  for (const id of ['a', 'b', 'large', 'live']) await idx.buildOne({ header: { id }, live: id === 'live' }, 'r')
-  assert.ok(!(await readFile(join(cacheDir, 'a.json'), 'utf8')).includes('a.txt'))
-  assert.equal(idx.search('large').sessions[0].thinkingMatches, 100)
-  assert.equal(idx.search('live.txt').sessions[0].thinkingMatches, 1)
+  await idx.sync()
+  const path = join(cacheDir, 'a.json')
+  const old = JSON.parse(await readFile(path, 'utf8'))
+  assert.equal(old.docs[0][4], 'a.txt a.txt')
+  await writeFile(path, JSON.stringify({ ...old, nativeThinking: true, docs: [] }))
   const restored = new SessionIndex(options)
   await restored.loadCache()
+  assert.equal(restored.sessions.has('a'), false)
+  assert.equal(restored.search('large').sessions[0].thinkingMatches, 100)
+  assert.equal(restored.search('live.txt').sessions[0].thinkingMatches, 1)
   reads.length = 0
-  assert.equal((await restored.thinkingFor('a', { eventTypes: ['assistant'] })).size, 0)
-  const extra = await restored.thinkingFor('a.txt')
-  assert.deepEqual(reads, ['a'])
-  assert.equal(restored.search('a.txt', { extra }).sessions[0].thinkingMatches, 2)
-  assert.equal(restored.sessionsMentioning('a.txt', 5, extra)[0].thinkingMatches, 2)
-  for (mode of ['partial', 'truncated', 'error']) {
-    const fallback = await restored.thinkingFor('b.txt')
-    assert.equal(restored.search('b.txt', { extra: fallback }).sessions[0].sessionId, 'b')
+  await restored.sync()
+  assert.deepEqual(reads.filter(id => id !== 'live'), ['a'])
+  reads.length = 0
+  for (const query of ['a.txt', 'txt', 'a.txt']) {
+    const result = restored.search(query, { filters: { eventTypes: ['thinking'] } })
+    assert.equal(result.sessions.find(row => row.sessionId === 'a').thinkingMatches, 2)
+    assert.equal(restored.sessionsMentioning(query).find(row => row.sessionId === 'a').thinkingMatches, 2)
   }
-  assert.deepEqual(reads, ['a', 'b'])
+  assert.deepEqual(reads, [])
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).nativeThinking, undefined)
 })
 
 test('runtime checks the installed workspace manifest', async t => {
@@ -421,4 +433,17 @@ test('runtime checks the installed workspace manifest', async t => {
   await writeFile(join(pkg, 'package.json'), JSON.stringify({ version: '0.4.0-rc.2' }))
   assert.equal(runtimeInfo([dir]).hostVersion, '0.4.0-rc.2')
   assert.equal(runtimeInfo([]).hostVersion, undefined)
+})
+
+test('CJK search skips lowercasing and keeps highlight offsets after mixed case text', () => {
+  const idx = new SessionIndex({})
+  const doc = { seq: 1, type: 'assistant/thinking', chat: false, text: 'İ Hello 示例 示例' }
+  idx.sessions.set('a', { id: 'a', header: { id: 'a' }, docs: [doc] })
+  const first = idx.search('示例').sessions[0]
+  assert.equal(first.thinkingMatches, 2)
+  assert.equal(idx.folded.has(doc), false)
+  assert.equal(first.snippet.slice(...first.ranges[0]), '示例')
+  const mixed = idx.search('hello 示例').sessions[0]
+  assert.equal(mixed.snippet.slice(...mixed.ranges[0]), 'Hello 示例')
+  assert.equal(idx.search('示例 示例').sessions[0].thinkingMatches, 1)
 })
