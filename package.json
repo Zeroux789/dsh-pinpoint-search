@@ -1,6 +1,6 @@
 {
   "name": "dsh-pinpoint-search",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "全局搜索 · 快速定位会话与文件。Global search for DeepSeek Harness — full-session CJK-aware search with per-occurrence navigation, workspace files, resources, settings and bulk session management. 逐处定位会话、文件、资源与配置，支持批量管理会话，零模型调用。",
   "keywords": [

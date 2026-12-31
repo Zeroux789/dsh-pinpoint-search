@@ -4,7 +4,7 @@
 
 **English** · [中文](README.md) · [Install](#install-or-upgrade) · [Compare](#how-does-it-compare-with-built-in-search) · [Manage sessions](#manage-sessions-across-workspaces) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
-[![Stable](https://img.shields.io/badge/plugin-v0.3.4-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.4)
+[![Stable](https://img.shields.io/badge/plugin-v0.3.5-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.5)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Checks](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
@@ -23,7 +23,7 @@ The same search box covers workspace files, memories, skills, plugins and settin
 
 **Manage conversations across workspaces.** Finished work on several projects? Open [Manage sessions](#manage-sessions-across-workspaces), select just the conversations you want to put away and archive them together. You can filter and restore them in bulk later.
 
-| Task | DSH sidebar search | Pinpoint Search |
+| Task | DSH sidebar search | Global Search |
 | --- | --- | --- |
 | **Locate a passage** | Opens the session from a highlighted excerpt, without a choice of individual occurrences | **Numbers every chat occurrence**. Preview the surrounding text, jump to the exact paragraph and move between matches in the conversation |
 | **Organize sessions** | Archive or restore individual sessions, or archive an entire workspace's sessions from its menu | **Filter and select across workspaces** to archive, restore or permanently delete in bulk. Expand linked subagents and side conversations |
@@ -40,7 +40,7 @@ The same search box covers workspace files, memories, skills, plugins and settin
 Requires **DSH `0.4.0-rc.2` or later**. Run the command in the active profile directory, `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
 ```bash
-pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.4
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.5
 ```
 
 For a new installation, add `dsh-pinpoint-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.

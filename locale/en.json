@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Pinpoint Search",
+    "title": "Global search",
     "description": "Find conversations and files fast. A sidebar entry that opens the search page in the main area. Searches session content (archived included), workspace files, local resources (memories, skills, scheduled tasks, workspaces, plugins), and both plugin config rows and settings page text. Results render as grouped cards with workspace, time, and archive filters; a session hit jumps straight to the conversation and highlights the match. Binds no keyboard shortcut.",
     "detail": "docs/DETAIL.en.md"
   }

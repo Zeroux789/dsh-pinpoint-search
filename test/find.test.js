@@ -782,7 +782,7 @@ function client(extra = {}, hooks = {}) {
   return api
 }
 
-test('Pinpoint Search imports existing history only once and respects a cleared list', () => {
+test('Global search imports existing history only once and respects a cleared list', () => {
   const oldKey = 'dsh-global-search:history'
   const key = 'dsh-pinpoint-search:history'
   const data = new Map([[oldKey, '["鲸鱼"]']])
@@ -1135,6 +1135,24 @@ function nativeMenus() {
   })
   return { menus, icons, overlay, calls }
 }
+
+test('the search page, sidebar and plugin metadata keep their original display names', () => {
+  const api = client({}, {
+    useRef: current => ({ current }), useMemo: fn => fn(), useCallback: fn => fn,
+    useLayoutEffect() {}, useEffect() {},
+  })
+  const state = { ...api.store.get(), index: { runtime: { hostVersion: '1', pluginVersion: '2' } } }
+  for (const [lang, name] of [['zh', '全局搜索'], ['en', 'Global search']]) {
+    const t = api.COPY[lang]
+    const tree = nodes(api.SearchChrome({ state, ctx: {}, t }))
+    assert.equal(tree.find(n => n.tag === 'h1').children[0], name)
+    assert.equal(t.panelLabel, name)
+    assert.ok(tree.some(n => n.children?.includes('DSH 1 · Global Search 2')))
+    const { meta } = JSON.parse(readFileSync(new URL('../locale/' + lang + '.json', import.meta.url), 'utf8'))
+    assert.equal(meta.title, name)
+    assert.equal(readFileSync(new URL('../' + meta.detail, import.meta.url), 'utf8').split('\n')[0], '# ' + name)
+  }
+})
 
 test('the GitHub link next to the search title opens the plugin repository outside the page', () => {
   const api = client({}, {

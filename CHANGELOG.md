@@ -1,12 +1,18 @@
 # 更新日志 · Changelog
 
+## [0.3.5](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.4...v0.3.5) · 界面名称 / Display name
+
+搜索页、插件管理和详情页恢复原名「全局搜索」，版本信息与图标标签也恢复原样。项目名和包名仍为 `dsh-pinpoint-search`。
+
+The search page, plugin manager and details page show **Global search** again. The footer and icon use their original labels. The package remains `dsh-pinpoint-search`.
+
 ## [0.3.4](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.3...v0.3.4) · 侧栏入口 / Sidebar label
 
 DSH 侧边栏恢复显示「全局搜索」。
 
 The DSH sidebar once again shows **Global search**.
 
-## [0.3.3](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.2...v0.3.3) · Pinpoint Search
+## [0.3.3](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.2...v0.3.3) · dsh-pinpoint-search
 
 **全局搜索 · 快速定位会话与文件**
 

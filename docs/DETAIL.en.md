@@ -1,4 +1,4 @@
-# Pinpoint Search
+# Global search
 
 **Global search for DeepSeek Harness · Find conversations and files fast**
 
