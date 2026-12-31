@@ -4,7 +4,7 @@
 
 **English** · [中文](README.md) · [Install](#install-or-upgrade) · [Compare](#how-does-it-compare-with-built-in-search) · [Manage sessions](#manage-sessions-across-workspaces) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
-[![Stable](https://img.shields.io/badge/plugin-v0.3.3-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.3)
+[![Stable](https://img.shields.io/badge/plugin-v0.3.4-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.4)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Checks](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
@@ -13,9 +13,9 @@
 
 The same search box covers workspace files, memories, skills, plugins and settings. Searches run locally without model calls.
 
-![Pinpoint Search in the DSH sidebar, with search categories, filters and the session manager](docs/images/overview-zh.png)
+![Global search in the DSH sidebar, with search categories, filters and the session manager](docs/images/overview-zh.png)
 
-*Open Pinpoint Search from the left sidebar. Manage sessions is at the top right. This illustration uses a redacted screenshot of the Chinese interface.*
+*Open Global search from the left sidebar. Manage sessions is at the top right. This illustration uses a redacted screenshot of the Chinese interface.*
 
 ## How does it compare with built-in search?
 
@@ -40,12 +40,12 @@ The same search box covers workspace files, memories, skills, plugins and settin
 Requires **DSH `0.4.0-rc.2` or later**. Run the command in the active profile directory, `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
 ```bash
-pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.3
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.4
 ```
 
 For a new installation, add `dsh-pinpoint-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
 
-Restart DSH and select **Pinpoint Search** in the left sidebar. The index builds in the background on first launch.
+Restart DSH and select **Global search** in the left sidebar. The index builds in the background on first launch.
 
 ## Three ways to find what you need
 

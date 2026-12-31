@@ -1,12 +1,18 @@
 # 更新日志 · Changelog
 
+## [0.3.4](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.3...v0.3.4) · 侧栏入口 / Sidebar label
+
+DSH 侧边栏恢复显示「全局搜索」。
+
+The DSH sidebar once again shows **Global search**.
+
 ## [0.3.3](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.2...v0.3.3) · Pinpoint Search
 
 **全局搜索 · 快速定位会话与文件**
 
-插件和 GitHub 仓库统一更名为 `dsh-pinpoint-search`。侧栏入口为「Pinpoint 搜索」。
+插件和 GitHub 仓库统一更名为 `dsh-pinpoint-search`。
 
-The plugin and repository are now named `dsh-pinpoint-search`. Open **Pinpoint Search** in the sidebar.
+The plugin and repository are now named `dsh-pinpoint-search`.
 
 ## [0.3.2](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.1...v0.3.2) · 文档与许可更新 / Documentation and licensing
 

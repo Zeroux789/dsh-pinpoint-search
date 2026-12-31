@@ -4,7 +4,7 @@
 
 **中文** · [English](README.en.md) · [安装](#安装与升级) · [功能对比](#和官方搜索有什么区别) · [会话管理](#跨工作区管理会话) · [更新日志](CHANGELOG.md) · [操作手册](docs/DETAIL.md)
 
-[![稳定版](https://img.shields.io/badge/插件-v0.3.3-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.3)
+[![稳定版](https://img.shields.io/badge/插件-v0.3.4-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.4)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![许可](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![检查](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
@@ -15,7 +15,7 @@
 
 ![DSH 左侧栏的全局搜索入口，以及搜索框、分类、筛选器和右上角的会话管理](docs/images/overview-zh.png)
 
-*从左侧栏打开「Pinpoint 搜索」，右上角进入「会话管理」。界面图已脱敏。*
+*从左侧栏打开「全局搜索」，右上角进入「会话管理」。界面图已脱敏。*
 
 ## 和官方搜索有什么区别？
 
@@ -40,12 +40,12 @@
 需要 **DSH `0.4.0-rc.2` 或更高版本**。在当前 DSH profile 目录 `DSH_HOME/profiles/<profile>` 中执行以下命令。Windows 桌面版默认目录是 `%USERPROFILE%\.dsh\profiles\desktop`。
 
 ```bash
-pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.3
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.4
 ```
 
 首次安装时，在该目录的 `package.json` 中将 `dsh-pinpoint-search` 加入 `dsh.profile.bundles` 数组，保留原有条目。升级时可跳过这一步。
 
-重启 DSH，在左侧栏点击「Pinpoint 搜索」。首次启动会在后台建立索引。
+重启 DSH，在左侧栏点击「全局搜索」。首次启动会在后台建立索引。
 
 ## 三种常用找法
 
