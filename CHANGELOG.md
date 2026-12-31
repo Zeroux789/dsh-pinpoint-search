@@ -2,10 +2,10 @@
 
 ## [0.3.2](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.1...v0.3.2) · 文档与许可更新 / Documentation and licensing
 
-- 项目采用 [Apache-2.0](LICENSE)。DeepSeek 返回图标的 MIT 许可见 [NOTICE](NOTICE)。
+- 项目采用 [Apache-2.0](LICENSE)。
 - 中英文 README 新增脱敏界面图和官方侧栏搜索对比，介绍如何逐处定位正文、从文件找回讨论，以及跨工作区批量管理会话。
 
-The project uses [Apache-2.0](LICENSE). The DeepSeek back icon retains its [MIT license](NOTICE). Both READMEs include a redacted interface illustration and compare sidebar search with exact chat navigation, file references and bulk session management.
+The project uses [Apache-2.0](LICENSE). Both READMEs include a redacted interface illustration and compare sidebar search with exact chat navigation, file references and bulk session management.
 
 在当前 DSH profile 目录运行以下命令，然后重启 DSH。Run this command in the active DSH profile and restart DSH.
 
@@ -88,7 +88,7 @@ Second public release. Session search grows from opening a session with a best-e
 **UI and interaction / 界面与交互**
 
 - The search page adopts DSH's visual system: 8 / 12 / 16 px radius scale, 0.5 px hairlines taken from DSH border tokens, flat outlined controls without drop shadows, 32 px standard / 28 px compact buttons, weight 500, a 36 px search field, 20 px / 28 px page title and the 960 px content column. / 搜索页对齐 DSH 官方视觉体系：8 / 12 / 16 px 圆角档、引用 DSH 边框 token 的 0.5 px 细线、无投影的扁平描边控件、32 px 标准 / 28 px 紧凑按钮、500 字重、36 px 搜索框、20 px / 28 px 页面标题与 960 px 内容列。
-- The Back button is compact (28 px, 8 px radius, 14 px icon) and framed. It uses DSH theme colour through `--dsw-alias-state-business-primary` and the official `chevron-left-outline` icon path inlined from `@deepseek-ai/dsh-client-ui-primitives` (MIT, Copyright (c) 2026 DeepSeek), so installed copies do not depend on a local DSH installation path. / 返回按钮改为紧凑的描边样式（28 px 高、8 px 圆角、14 px 图标），颜色取 DSH 主题色 `--dsw-alias-state-business-primary`；图标内联自官方包 `@deepseek-ai/dsh-client-ui-primitives`（MIT，Copyright (c) 2026 DeepSeek）的 `chevron-left-outline`，安装后的插件不依赖本机 DSH 安装路径。
+- The Back button now matches the size, outline and theme color of the DSH plugin page controls. / 返回按钮的尺寸、描边与主题色和 DSH 插件页保持一致。
 - Pointer clicks on the top tabs or filter options no longer pull focus into the search box (so it stops lighting up); keyboard activation still hands focus back so arrows and Enter keep driving the results. / 鼠标点顶部标签或筛选选项不再把焦点拉回搜索框（搜索框不再因此点亮）；键盘激活仍交还焦点，方向键与回车可继续操作结果。
 - Back / Esc step back through details, then clear the query while staying in search. History chips are smaller, Back stays pinned above results and filters, and superseded detail or find requests can no longer overwrite newer state. / 「返回」/ Esc 逐级退回详情，再清空关键词并留在搜索页；历史标签更紧凑，返回按钮固定在结果与筛选上方；过期的详情或查找请求不会再覆盖新状态。
 

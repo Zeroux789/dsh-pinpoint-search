@@ -49,11 +49,17 @@ Restart DSH and select **Global search** in the left sidebar. The index builds i
 
 ### 1. Jump to the paragraph containing a keyword
 
-Search for `release`. If one reply mentions both the release checklist and a release to staging, each occurrence gets a number. Choose **Jump here** beside the staging instructions to highlight the second mention in that reply.
+Search for `release`. If one reply mentions both the release checklist and a release to preview, each occurrence gets a number. Choose **Jump here** beside the preview instructions to highlight the second mention in that reply.
 
 ![Numbered chat matches with highlighted text and a Jump here action, using sample data](docs/images/matches-en.png)
 
-- **Move through a long conversation.** Each page shows up to 40 matches with speaker, time and surrounding text. The floating find bar moves between occurrences or lets you search for another word. Folded or unavailable messages get a highlighted source excerpt.
+**After the jump, the floating find bar shows `3/4`.** The orange highlight marks the third occurrence, the second one in this reply. The other three are yellow. Use the arrows to step through matches or select the magnifier to change the query.
+
+![Floating find bar showing release at 3/4 with the current occurrence in orange and the others in yellow](docs/images/find-en.png)
+
+*The plugin’s find bar and highlights in a simulated conversation with sample data.*
+
+- **Long conversations.** Each page shows up to 40 matches with speaker, time and surrounding text. Folded or unavailable messages get a highlighted source excerpt.
 - **Narrow the results.** To find a command you sent in the past week, select the last seven days and choose **Mine** under **More filters**. Chat, recorded thinking and tool records have separate counts. Thinking and tools support read-only preview and copy.
 - **Return to the original discussion.** Side conversations open independently. Use **Open source session** to return to the parent. Archived matches open in preview first. For subagents, the preview lists sessions that need to be restored together.
 
@@ -80,14 +86,9 @@ Search for `proxy` if you remember discussing a proxy but cannot recall which pl
 
 Space-separated terms must occur in the same field or file body. Exact phrases rank first. Workspace, date and other filters apply only to sessions and files.
 
-<details>
-<summary>See all four result groups and keyboard shortcuts</summary>
-
 ![Sample results across all four categories](docs/images/search-en.png)
 
 In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to switch groups and `Esc` to go back or clear the query. Each group starts with up to 12 results by default. Open a group to load more.
-
-</details>
 
 ## Manage sessions across workspaces
 
@@ -100,14 +101,9 @@ Open **Manage sessions** at the top right of Search or from the context menu of 
 > [!WARNING]
 > **Permanent deletion cannot be undone.** Deleting a parent recursively removes linked subagents and side conversations. Ordinary forks, rewinds and project files stay intact. Expand the linked sessions and check all three counts first. For bulk deletion, enter only the number of selected sessions. For three selected sessions with five subagents and two side conversations, enter `3`.
 
-<details>
-<summary>See the manager and deletion safeguards</summary>
-
 ![Session manager grouped by workspace with bulk actions and sample data](docs/images/manage-en.png)
 
 You can also delete one session from its context menu. The plugin skips the whole group if any member is busy, locked, changed or unverifiable. After an interruption, startup recovery rolls back uncommitted moves or finishes committed cleanup. Permanent deletion is disabled when the host version or local JSONL deletion APIs do not meet requirements.
-
-</details>
 
 ## Scope and privacy
 
@@ -118,5 +114,3 @@ You can also delete one session from its context menu. The plugin skips the whol
 ## License
 
 [Apache-2.0](LICENSE)
-
-The back icon comes from DeepSeek's `@deepseek-ai/dsh-client-ui-primitives` and retains its [MIT license](NOTICE).
