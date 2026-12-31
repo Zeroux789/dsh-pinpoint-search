@@ -2,6 +2,7 @@
 
 **English** · [中文](README.md) · [Changelog](CHANGELOG.md)
 
+![Version](https://img.shields.io/badge/version-0.3.1-blue)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Checks](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)
@@ -16,12 +17,12 @@ Search runs locally, supports literal CJK substrings and makes zero model calls.
 
 ## Install or upgrade
 
-**Requires DSH `0.4.0-rc.2` or later.** The published plugin tag `v0.3.0` predates this update. To test these changes, replace the example path below with the absolute path to a local checkout that includes them.
+**Plugin `0.3.1` requires DSH `0.4.0-rc.2` or later.** If you use an older DSH build, upgrade DSH first.
 
 1. Run the command below in your active DSH profile directory. Profiles live under `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
    ```bash
-   pnpm add "link:/path/to/dsh-global-search"
+   pnpm add github:Zeroux789/dsh-global-search#v0.3.1
    ```
 
 2. In that directory's `package.json`, add `dsh-global-search` to the `dsh.profile.bundles` array alongside existing entries. Skip this step if the bundle is already configured.

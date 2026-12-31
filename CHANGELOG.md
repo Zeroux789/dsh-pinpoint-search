@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 — DSH 0.4 support and faster match details / 适配 DSH 0.4，加快会话详情加载
+
+**Requires DSH `0.4.0-rc.2` or later. / 最低要求为 DSH `0.4.0-rc.2`。**
+
+- Search recorded thinking separately from chat and tool records. Thinking and tools support highlighted, read-only previews. / 新增思考内容搜索。正文、思考和工具记录分别计数，思考和工具支持逐处高亮、只读预览。
+- Show chat matches from a verified local index. Load original previews on demand and read the full session if the index is out of date. File scans no longer delay initial session results. / 核验本地索引后优先显示正文匹配，按需读取预览原文。索引过期时回退到完整读取。文件扫描在后台进行，会话结果可先显示。
+- Search all directories in the default workspace environment. Label page links and show the current and total page numbers in match details. / 支持搜索工作区默认环境中的多个目录。可打开对应页面的结果新增「点击跳转」提示，匹配详情明确显示当前页和总页数。
+- **Permanent deletion now includes linked side conversations and subagents recursively.** Review both counts before confirming. Busy-session checks and interrupted deletion recovery remain in place. / **永久删除父会话时会递归删除关联的侧边对话和子代理。** 确认前请核对分别列出的数量。保留忙碌会话保护和中断恢复机制。
+
+Install or upgrade with `pnpm add github:Zeroux789/dsh-global-search#v0.3.1` in the active DSH profile, then restart DSH. / 在当前 DSH profile 下执行 `pnpm add github:Zeroux789/dsh-global-search#v0.3.1` 安装或升级，然后重启 DSH。
+
 ## 0.3.0 — workspace session management / 按工作区管理会话
 
 - Manage sessions from the Search header or the sidebar's workspace and session context menus. Filter and select across workspaces, then archive, restore or permanently delete in bulk. The session context menu also offers single-session deletion. / 从搜索页右上角或侧栏工作区、会话的右键菜单打开「会话管理」，跨工作区筛选和选择，批量归档、恢复或永久删除。会话右键菜单也支持单独删除。

@@ -2,6 +2,7 @@
 
 **中文** · [English](README.en.md) · [更新日志](CHANGELOG.md)
 
+![版本](https://img.shields.io/badge/version-0.3.1-blue)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 ![许可](https://img.shields.io/badge/license-MIT-green)
 ![检查](https://github.com/Zeroux789/dsh-global-search/actions/workflows/check.yml/badge.svg)
@@ -16,12 +17,12 @@ DeepSeek Harness（DSH）的全局搜索插件。在一个页面查找会话、�
 
 ## 安装或升级
 
-**最低要求为 DSH `0.4.0-rc.2`。** 已发布的插件 `v0.3.0` 不含本次适配。测试时请使用包含本次修改的本地仓库，将下方示例路径替换为仓库的绝对路径。
+**插件 `0.3.1` 要求 DSH `0.4.0-rc.2` 或更高版本。** 如果还在使用旧版 DSH，请先升级宿主。
 
 1. 在当前 DSH profile 目录下执行下面的命令。目录位置为 `DSH_HOME/profiles/<profile>`，Windows 默认桌面 profile 是 `%USERPROFILE%\.dsh\profiles\desktop`。
 
    ```bash
-   pnpm add "link:/path/to/dsh-global-search"
+   pnpm add github:Zeroux789/dsh-global-search#v0.3.1
    ```
 
 2. 在该目录的 `package.json` 中，将 `dsh-global-search` 加到 `dsh.profile.bundles` 数组，保留已有条目。已配置过的用户可跳过这一步。
