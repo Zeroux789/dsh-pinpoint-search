@@ -1,6 +1,6 @@
 # Global Search for DeepSeek Harness
 
-**English** · [中文](README.md) · [Install](#install-or-upgrade) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
+**English** · [中文](README.md) · [Install](#install-or-upgrade) · [Compare](#how-does-it-compare-with-built-in-search) · [Manage sessions](#manage-sessions-across-workspaces) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
 [![Stable](https://img.shields.io/badge/plugin-v0.3.2-blue)](https://github.com/Zeroux789/dsh-global-search/tree/v0.3.2)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
@@ -17,17 +17,21 @@ The same search box covers workspace files, memories, skills, plugins and settin
 
 ## How does it compare with built-in search?
 
-The sidebar is handy for reopening a conversation. Use Global Search when you need a specific command buried in a long thread or want to trace a file back to the conversation that mentioned it.
+**Jump to the exact paragraph.** If a long conversation mentions “timeout” 20 times, you can read the context for all 20 occurrences. Select **Jump here** to scroll to the right paragraph and highlight that specific mention. Even repeats in the same reply have separate jump targets.
+
+**Manage conversations across workspaces.** Finished work on several projects? Open [Manage sessions](#manage-sessions-across-workspaces), select just the conversations you want to put away and archive them together. You can filter and restore them in bulk later.
 
 | Task | DSH sidebar search | Global Search |
 | --- | --- | --- |
-| Find a conversation | Matches CJK substrings in titles, messages, thinking and tool calls | Covers those fields with filters for workspace, date, archive status and message source |
-| Find the second mention in a reply | Shows a highlighted excerpt for each matching session and opens the session | Numbers each occurrence and jumps to the selected chat match, with next and previous controls |
-| Revisit archived work | Can search archived sessions. Restore before opening | Preview matches in place, then **Restore and jump** when ready |
-| Check tool output | SQLite tool result indexing is optional and off by default | Indexes part of the output by default and checks full records on demand. Thinking and tools are read-only previews |
-| Search across sources | Returns sessions | Searches sessions, files, resources and settings together and links files to related conversations |
+| **Locate a passage** | Opens the session from a highlighted excerpt, without a choice of individual occurrences | **Numbers every chat occurrence**. Preview the surrounding text, jump to the exact paragraph and move between matches in the conversation |
+| **Organize sessions** | Archive or restore individual sessions, or archive an entire workspace's sessions from its menu | **Filter and select across workspaces** to archive, restore or permanently delete in bulk. Expand linked subagents and side conversations |
+| Revisit archived work | Include archived sessions or search archives only. Restore before opening | Expand and copy chat excerpts in place. **Restore and jump** takes you to the selected occurrence |
+| Find your own words | Matches CJK substrings in titles, messages, thinking and tool calls | Choose **Mine**, **Assistant**, **Thinking** or **Tool output**, then narrow by workspace, date and archive status |
+| Look up a tool error | SQLite tool result indexing is optional and off by default | Indexes part of the output by default. Check full records on demand and read timestamped, highlighted excerpts |
+| Trace a file back to a discussion | Search for a filename to find conversations that mention it | Search paths and file contents, then open a file to see related sessions and match counts |
+| Find a plugin, memory or setting | Sidebar results are sessions | The same query also searches memory text, skills, scheduled tasks, workspaces, plugin READMEs and configuration |
 
-This comparison covers the sidebar and built-in SQLite search in [DSH 0.4.0-rc.2](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.4.0-rc.2). Other versions and custom providers may differ.
+*This comparison covers the [DSH sidebar](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.4.0-rc.2) and built-in SQLite session search.*
 
 ## Install or upgrade
 
@@ -39,34 +43,42 @@ pnpm add github:Zeroux789/dsh-global-search#v0.3.2
 
 For a new installation, add `dsh-global-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
 
-Restart DSH and select **Global search** in the left sidebar. The index builds in the background on first launch. Check the DSH and plugin versions at the bottom of the empty search page or at the top of **Manage sessions**.
+Restart DSH and select **Global search** in the left sidebar. The index builds in the background on first launch.
 
 ## Three ways to find what you need
 
-### 1. Jump to the right sentence
+### 1. Jump to the paragraph containing a keyword
 
-Search for `release`. If the same reply mentions a release checklist and a release to staging, you get two numbered excerpts. Choose **Jump here** next to the second one to go straight to the staging instructions.
+Search for `release`. If one reply mentions both the release checklist and a release to staging, each occurrence gets a number. Choose **Jump here** beside the staging instructions to highlight the second mention in that reply.
 
 ![Numbered chat matches with highlighted text and a Jump here action, using sample data](docs/images/matches-en.png)
 
-- **Chat** shows up to 40 occurrences per page. Use the floating find bar to move between matches or change the query. Folded or unavailable messages get a highlighted source excerpt.
-- **Thinking and tools** support preview and copy. To search recorded thinking alone, select **Thinking** under **More filters**.
-- **Side conversations** open independently. Use **Open source session** to return to the parent. Archived matches open in preview first. For subagents, the preview lists sessions that need to be restored together.
+- **Move through a long conversation.** Each page shows up to 40 matches with speaker, time and surrounding text. The floating find bar moves between occurrences or lets you search for another word. Folded or unavailable messages get a highlighted source excerpt.
+- **Narrow the results.** To find a command you sent in the past week, select the last seven days and choose **Mine** under **More filters**. Chat, recorded thinking and tool records have separate counts. Thinking and tools support read-only preview and copy.
+- **Return to the original discussion.** Side conversations open independently. Use **Open source session** to return to the parent. Archived matches open in preview first. For subagents, the preview lists sessions that need to be restored together.
 
 ### 2. Trace a file back to a conversation
 
-Open a file result to preview the text, copy its path or reveal it in the file manager. The related sessions list shows a total and up to five entries, prioritizing chat matches. References use the filename, so files with the same name in different directories can share results.
+Suppose `release.yml` has changed several times and you want to know why someone added a particular step.
+
+1. Search for `release.yml` and select **Files**. Check the workspace and path, then preview the file, copy its path or reveal it in the file manager.
+2. The related sessions list shows a total and up to five entries. Each entry counts mentions in chat, thinking and tool records separately.
+3. Select a session to jump to a chat match when available. Thinking-only and tool-only references open a read-only preview. Go back to keep inspecting the file.
+
+References use the filename and ignore case and directory. Files with the same name in different directories may lead to the same discussions.
 
 ### 3. Search everywhere with one query
 
-**All** shows sessions, resources and settings first. File results appear below them when scanning finishes. Space-separated words must occur in the same field or file body. Exact phrases rank first.
+Search for `proxy` if you remember discussing a proxy but cannot recall which plugin controls it. **All** shows sessions, resources and settings first, then appends files when the scan finishes.
 
-| Group | Searchable content | What opens |
-| --- | --- | --- |
-| Sessions | Titles, chat, thinking and tools, including archives, subagents and side conversations | Numbered excerpts and jumps to chat matches |
-| Files | Paths and text in the directories of each workspace's default environment | Excerpts and related sessions |
-| Resources | Memories, skills, scheduled tasks, workspaces, plugin names, descriptions and READMEs | Details or the destination page for results marked **Click to open** |
-| Config | Plugin keys, current values, settings page titles, descriptions and options | In-page details with common secret fields masked |
+| Group | What you can find and do |
+| --- | --- |
+| Sessions | Search titles, chat, recorded thinking and tools across active and archived sessions, subagents and side conversations. Choose **Jump here** for a chat match. |
+| Files | Search paths and contents in all directories of the workspace's default environment. Filter by modification date, code, docs or configuration files. |
+| Resources | Read memory text, check skill sources and paths, or search plugin descriptions and READMEs. **Click to open** leads to a plugin page, workspace or scheduled tasks panel. |
+| Config | Check plugin keys, current values, settings titles, descriptions and options in place. Common secret fields are masked. |
+
+Space-separated terms must occur in the same field or file body. Exact phrases rank first. Workspace, date and other filters apply only to sessions and files.
 
 <details>
 <summary>See all four result groups and keyboard shortcuts</summary>
@@ -79,7 +91,11 @@ In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to swit
 
 ## Manage sessions across workspaces
 
-Select **Manage sessions** at the top right or right-click a workspace or session in the sidebar. Filter by workspace, archive status, title, directory or session ID. Select individual sessions, an entire workspace or all filtered results to archive, restore or permanently delete. Select-all includes collapsed and hidden rows. Changing filters clears the selection.
+Open **Manage sessions** at the top right of Search or from the context menu of a workspace or session in the sidebar.
+
+1. **Filter.** Choose a workspace or archive status, or enter a title, directory or session ID. Enable **Show blank sessions** to include empty entries.
+2. **Select.** Pick individual sessions across workspaces, an entire workspace or all filtered results. Select-all includes collapsed and hidden rows. Changing filters clears the selection.
+3. **Act.** Archive conversations you want to put away. Filter for archived sessions to restore them in bulk. Before permanent deletion, expand the linked counts to inspect nested subagents and side conversations.
 
 > [!WARNING]
 > **Permanent deletion cannot be undone.** Deleting a parent recursively removes linked subagents and side conversations. Ordinary forks, rewinds and project files stay intact. Expand the linked sessions and check all three counts first. For bulk deletion, enter only the number of selected sessions. For three selected sessions with five subagents and two side conversations, enter `3`.
@@ -101,4 +117,6 @@ You can also delete one session from its context menu. The plugin skips the whol
 
 ## License
 
-Starting with `v0.3.2`, this project uses [Apache-2.0](LICENSE). The published [v0.3.1](https://github.com/Zeroux789/dsh-global-search/blob/v0.3.1/LICENSE) tag retains its MIT license. The inlined DeepSeek back icon retains its [MIT license](NOTICE).
+[Apache-2.0](LICENSE)
+
+The back icon comes from DeepSeek's `@deepseek-ai/dsh-client-ui-primitives` and retains its [MIT license](NOTICE).
