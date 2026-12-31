@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm, readFile, lstat, realpath, symlink, rename, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { createSessionManager, recoverSessionDeletions } from '../lib/session-manager.js'
+import { createSessionManager, recoverSessionDeletions, supportsHost } from '../lib/session-manager.js'
 import { stageDeletion, withJournal } from '../lib/delete-journal.js'
 import { SessionIndex } from '../lib/session-index.js'
 
@@ -23,7 +23,7 @@ async function fixture(t) {
   const flushed = []
   const announced = []
   const cached = new Set()
-  const index = new SessionIndex({ cacheDir })
+  const index = new SessionIndex({ cacheDir, runtime: { hostVersion: '0.4.0-rc.2' } })
   await index.loadCache()
   const workspace = {
     sessionIds: [],
@@ -681,4 +681,20 @@ test('an idle DSH session releases its exact writer and pin; running or pending 
   assert.deepEqual((await remove()).removed, ['live'])
   assert.equal(f.pinned.size, 0)
   assert.equal(f.locks.size, 0)
+})
+
+test('version and API checks guard listing and recheck deletion after a host change', async t => {
+  for (const version of [undefined, 'unknown', '0.3.9', '0.4.0-beta.3', '0.4.0-rc.1']) assert.equal(supportsHost(version), false)
+  for (const version of ['0.4.0-rc.2', '0.4.0-rc.10', '0.4.0', '0.4.1+build', '1.0.0']) assert.equal(supportsHost(version), true)
+  const f = await fixture(t)
+  f.index.runtime = { hostVersion: '0.4.0-rc.1' }
+  assert.equal((await f.manage({ action: 'list' })).deletionIssue, 'hostVersion')
+  assert.equal((await f.request('delete', ['one'])).failed[0].reason, 'hostVersion')
+  f.index.runtime.hostVersion = '0.4.0-rc.2'
+  const { ticket, deletionIssue } = await f.manage({ action: 'list' })
+  assert.equal(deletionIssue, undefined)
+  f.ctx.sessionPersistence.capabilities = () => { throw new Error('unloaded') }
+  const result = await f.manage({ action: 'delete', ticket, ids: ['old'], confirmed: 1 })
+  assert.equal(result.failed[0].reason, 'unsupported')
+  assert.equal(await readFile(f.log('old'), 'utf8'), 'test')
 })

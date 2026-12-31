@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -10,6 +10,7 @@ import { SessionIndex, sessionWorkspaces } from '../lib/session-index.js'
 import { collectMatches, findSession, findExcerpt, matchPage } from '../lib/session-find.js'
 import { isInsideRoots, readPreview, searchFiles } from '../lib/file-search.js'
 import { buildSnippet, parseQuery, scoreText } from '../lib/text.js'
+import { runtimeInfo } from '../lib/roots.js'
 import { apply } from '../lib/index.js'
 
 async function temp(t) {
@@ -173,7 +174,7 @@ test('raw recovery keeps tool arguments out of chat and retries without caching 
   assert.deepEqual(recovered.chat.map(row => row.seq), [4])
   const semantic = { ...sessionQuery, listEvents: undefined,
     filterEvents: () => records.map(record => ({ ...record, text: 'needle' })) }
-  assert.deepEqual((await collectMatches(semantic, 'demo', 'needle')).totals, { chat: 1, other: 2 })
+  assert.deepEqual((await collectMatches(semantic, 'demo', 'needle')).totals, { chat: 1, thinking: 0, other: 2 })
   const original = idx.sessions.get('demo')
   const read = sessionQuery.readEvent
   sessionQuery.readEvent = req => {
@@ -189,11 +190,11 @@ test('raw recovery keeps tool arguments out of chat and retries without caching 
   assert.deepEqual(await findSession(sessionQuery, 'demo', 'needle'), recovered)
 })
 
-test('only unclassified v5 cache entries need rebuilding', async t => {
+test('v5 and unclassified cache entries rebuild to include thinking', async t => {
   const cacheDir = await temp(t)
-  for (const [id, chat] of [['valid', true], ['tool', false], ['stale', null]]) {
+  for (const [id, chat] of [['valid', true], ['tool', false], ['stale', null], ['v5', true]]) {
     await writeFile(join(cacheDir, id + '.json'), JSON.stringify({
-      v: 5, id, header: { id }, docs: [[1, 'assistant/message', 0, 'current', 'needle', chat]],
+      v: id === 'v5' ? 5 : 6, id, header: { id }, docs: [[1, 'assistant/message', 0, 'current', 'needle', chat]],
     }))
   }
   const idx = new SessionIndex({ cacheDir })
@@ -249,6 +250,7 @@ test('host pages all matches and invalidates snapshots and previews after sessio
     effect: fn => t.after(fn()),
     sessionQuery: { listSessions: () => records, readSession: () => ({ events: [
       { data: { content: '分页测试'.repeat(43) }, type: 'user/message', seq: 1 },
+      { data: { message: { content: [{ type: 'reasoning', text: '分页思考'.repeat(41) }] } }, type: 'assistant/message', seq: 3 },
       { data: { message: { content: '分页工具' } }, type: 'tool/result', seq: 2 },
     ] }) },
     workspaceRegistry: {
@@ -289,7 +291,11 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.equal(first.sessions[0].matches, 43)
   const matchRequest = { kind: 'session-matches', sessionId: first.sessions[0].sessionId, query: '分页' }
   const page = await call('detail', matchRequest)
-  assert.deepEqual(page.totals, { chat: 43, other: 1 })
+  assert.deepEqual(page.totals, { chat: 43, thinking: 41, other: 1 })
+  const thinking = await call('detail', { ...matchRequest, scope: 'thinking', page: 1, token: page.token })
+  assert.equal(thinking.items[0].number, 41)
+  assert.deepEqual(thinking.positions, [])
+  assert.equal(thinking.scope, 'thinking')
   assert.equal(page.items.length, 40)
   assert.equal(page.items[0].context, undefined)
   const preview = await call('detail', { ...matchRequest, token: page.token, includeContext: true })
@@ -365,4 +371,54 @@ test('default environment directories share a filter, support previews and avoid
   await catalog.ensure()
   const hits = catalog.search(secondary).resources
   assert.deepEqual(hits.map(row => row.link), [{ type: 'workspace', value: 'ws' }])
+})
+
+test('official thinking candidates are verified, incomplete results fall back, live and oversized blocks stay local', async t => {
+  const cacheDir = await temp(t)
+  const reads = []
+  let mode = 'ready'
+  const service = {
+    capabilities: () => ({ enabled: true, indexedFields: ['thinking'], maxLimit: 50 }),
+    resolved: { extraction: { maxMessageBytes: 24 } },
+    async search(request) {
+      assert.deepEqual(request.fields, ['thinking'])
+      assert.equal(request.limit, 50)
+      if (mode === 'error') throw new Error('offline')
+      return { complete: mode !== 'partial', hasMore: mode === 'truncated', items: [{ sessionId: 'a' }] }
+    },
+  }
+  const sessionQuery = { readSession(id) {
+    reads.push(id)
+    const text = id === 'large' ? 'large'.repeat(100) : id === 'a' ? 'a.txt a.txt' : id + '.txt'
+    return { events: [{ type: 'assistant/message', seq: 2, data: { message: { content: [{ type: 'reasoning', text }] } } }] }
+  } }
+  const options = { cacheDir, sessionQuery, sessionSearch: () => service }
+  const idx = new SessionIndex(options)
+  await idx.loadCache()
+  for (const id of ['a', 'b', 'large', 'live']) await idx.buildOne({ header: { id }, live: id === 'live' }, 'r')
+  assert.ok(!(await readFile(join(cacheDir, 'a.json'), 'utf8')).includes('a.txt'))
+  assert.equal(idx.search('large').sessions[0].thinkingMatches, 100)
+  assert.equal(idx.search('live.txt').sessions[0].thinkingMatches, 1)
+  const restored = new SessionIndex(options)
+  await restored.loadCache()
+  reads.length = 0
+  assert.equal((await restored.thinkingFor('a', { eventTypes: ['assistant'] })).size, 0)
+  const extra = await restored.thinkingFor('a.txt')
+  assert.deepEqual(reads, ['a'])
+  assert.equal(restored.search('a.txt', { extra }).sessions[0].thinkingMatches, 2)
+  assert.equal(restored.sessionsMentioning('a.txt', 5, extra)[0].thinkingMatches, 2)
+  for (mode of ['partial', 'truncated', 'error']) {
+    const fallback = await restored.thinkingFor('b.txt')
+    assert.equal(restored.search('b.txt', { extra: fallback }).sessions[0].sessionId, 'b')
+  }
+  assert.deepEqual(reads, ['a', 'b'])
+})
+
+test('runtime checks the installed workspace manifest', async t => {
+  const dir = await temp(t)
+  const pkg = join(dir, '@deepseek-ai', 'dsh-workspace')
+  await mkdir(pkg, { recursive: true })
+  await writeFile(join(pkg, 'package.json'), JSON.stringify({ version: '0.4.0-rc.2' }))
+  assert.equal(runtimeInfo([dir]).hostVersion, '0.4.0-rc.2')
+  assert.equal(runtimeInfo([]).hostVersion, undefined)
 })

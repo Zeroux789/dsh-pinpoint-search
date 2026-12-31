@@ -8,18 +8,18 @@ A sidebar entry that opens the search page in the main area.
 
 | Group | Content | Source |
 |---|---|---|
-| Sessions | User and assistant text, tool calls and tool results from every session, **archived sessions included** | Official `ctx.sessionQuery` read APIs feeding a plugin-owned derived index |
+| Sessions | User and assistant text, thinking, tool calls and tool results from every session, **archived sessions included** | Official `ctx.sessionQuery` read APIs feeding a plugin-owned derived index |
 | Files | File names and file contents in all directories of each workspace's default environment (files ≤ 384 KB; dependency and build directories skipped) | Direct workspace scan |
 | Resources | Memories (frontmatter plus body), skills (name/description/source), scheduled tasks (title/prompt/schedule), workspaces (name/path), and **plugins** (name, description, README text) | `DSH_HOME/memory/**/*.md` + `ctx.skills` / `ctx.schedule` / `ctx.workspaceRegistry` / `ctx.configEditor` |
 | Config | (1) Plugin config keys and their current values; (2) each Client settings page's title and description; (3) the option text inside those pages, with the English counterpart | `ctx.configEditor` plus the `ctx.locale.register` dictionaries compiled into Client bundles |
 
 A plugin row is split by *what matched*: its identity and docs land in Resources, its config keys and values land in Config.
 
-## Why the shipped FTS5 index is not used
+## How DSH full-text search is used
 
-`@deepseek-ai/dsh-session-query-sqlite` tokenizes with FTS5 `unicode61`, which folds a whole run of CJK ideographs into ONE token. `全局搜索会话内容` is therefore a single indexed term and a query for `会话` never matches; the package documents token matching, not substring matching.
+DSH `0.4.0-rc.2` supports CJK substring searches. When available, `sessionSearch` narrows historical thinking searches to candidate sessions using its `thinking` field. The plugin verifies counts and highlights against the original `reasoning` blocks. Incomplete indexes, capped results and service failures trigger local verification, which may take longer the first time.
 
-Search uses the official read APIs (`listSessions`, `readSession`, `readTitleSnapshots`) and matches the extracted documents as literals, so Chinese queries work. The shipped `session-query-sqlite` row stays at `openAt: never` and is left untouched.
+The plugin keeps its chat and tool index for occurrence navigation and file references. Thinking and response text in the same message count separately. Redacted blocks, signatures and context replacement copies are excluded.
 
 ## Where the settings page text comes from
 
@@ -56,7 +56,7 @@ Open a result to see 40 numbered excerpts per page. Select a page or click a cha
 
 Archived excerpts are selectable text. Use **Show more context** or **Show less** to read longer excerpts in place. Each chat match has its own **Restore and jump** button. Title-only matches offer **Restore and open**.
 
-Tools & other shows read-only excerpts with the record type, time and highlighted text. Select text to copy it. Viewing a preview leaves the conversation closed and preserves its archive status. Related sessions in file details prefer chat matches. A tool-only reference opens a preview, with Back returning to file details.
+Thinking and Tools & other show read-only excerpts with the record type, time and highlighted text. Select text to copy it. Viewing a preview leaves the conversation closed and preserves its archive status. Related sessions in file details prefer chat matches. A thinking-only or tool-only reference opens a preview, with Back returning to file details.
 
 ### Resources
 
@@ -81,7 +81,7 @@ Above the results: the group segments (**All / Sessions / Files / Resources / Co
 | Workspace: (all / one) | All workspaces or one | Uses registered membership first, then the closest matching directory. Files span all directories of the default environment. |
 | Time: (all / preset / range) | Any time / Today / 7 / 30 / 180 days, plus a month calendar for a range | Sessions filter by the matched event's time, files by modification time |
 | Archived: (all / active / archived) | Three states | Filters by the workspace-scoped archive set; shown on the All and Sessions tabs |
-| More filters | Hit location (any / mine / assistant / tool), file type (any / code / docs / config) | Event type and file extension buckets |
+| More filters | Hit location (any / mine / assistant / thinking / tool), file type (any / code / docs / config) | Event type and file extension buckets |
 
 Button labels always read `Label: value`, e.g. `Workspace: All`, `Time: Today`, `Time: Nov 20 – Nov 25`. Picking a range takes **two clicks** (start, then end); while only the start is set, hovering previews the span. The start and end dates use white text on blue. A lighter tint marks the days in between.
 
@@ -115,7 +115,7 @@ The index is derived data: deleting the cache directory is safe and regenerates 
 
 ## Known limitations
 
-- Index v5 caches full user and assistant text locally. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
+- The first launch rebuilds the v6 index. It caches full user and assistant text locally. Live sessions, long messages and local fallback may also cache thinking text. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
 - File content search has a 1.6 s soft deadline and a depth cap; very large trees may be truncated (the panel says so).
 - A config hit shows its detail inside the page; it does not navigate the Settings page for you.
 - The HTTP routes accept loopback callers only and require the plugin's own marker header.

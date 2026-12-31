@@ -25,7 +25,7 @@ test('cards, context pages and filters agree on whole-message occurrences, exclu
   assert.equal(card.matches, 87)
   assert.equal(card.otherMatches, 3)
   const all = await collectMatches(sessionQuery, 'demo', '鲸鱼')
-  assert.deepEqual(all.totals, { chat: 87, other: 3 })
+  assert.deepEqual(all.totals, { chat: 87, thinking: 0, other: 3 })
   const list = [0, 40, 80].flatMap(offset => matchPage(all, 'chat', offset).items)
   assert.equal(list.length, 87)
   assert.equal(list[0].before, '前文')
@@ -578,7 +578,7 @@ test('file references prefer chat, with a reversible preview for tool-only match
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(requests[0].query, 'tool.txt')
   assert.equal(requests[0].scope, 'other')
-  assert.deepEqual(requests[0].filters.eventTypes, ['tool'])
+  assert.deepEqual(requests[0].filters.eventTypes, ['thinking', 'tool'])
   assert.equal(requests[0].filters.literal, true)
   assert.equal(api.store.get().detail.result.scope, 'other')
   assert.equal(api.store.get().payload, payload)
@@ -667,14 +667,14 @@ function client(extra = {}, hooks = {}) {
   return api
 }
 
-async function mountedManager(rows, workspaces = [], target = {}) {
+async function mountedManager(rows, workspaces = [], target = {}, extra = {}) {
   const calls = []
   const values = []
   let cursor = 0, mount
   const api = client({ fetch: async (url, opts) => {
     const body = JSON.parse(opts.body)
     calls.push(body)
-    return response(body.action === 'list' ? { ok: true, rows, workspaces, ticket: 'test' }
+    return response(body.action === 'list' ? { ok: true, rows, workspaces, ticket: 'test', ...extra }
       : { ok: true, failed: [], removed: body.ids, warnings: [] })
   } }, {
     useState(value) {
@@ -1504,4 +1504,69 @@ test('magnifier stays in the mounted main conversation and refreshes the keyword
   assert.equal(api.store.get().find.query, '新词')
   assert.equal(api.store.get().find.total, 0)
   api.stopFind()
+})
+
+test('thinking stays separate from the answer at the same sequence in search, filters and preview', async () => {
+  const content = [text('鲸鱼'), { type: 'reasoning', text: '鲸鱼'.repeat(41), signature: 'private' },
+    { type: 'reasoning', text: '鲸鱼计划.md' }, { type: 'reasoning', redacted: true, text: 'private' }]
+  const message = { type: 'assistant/message', seq: 10, time: 100, data: { message: { content } } }
+  const events = [message, { ...message, seq: 11, surfaceOp: { op: 'replace' } }]
+  const sessionQuery = { readSession: () => ({ events }), readEvent: () => ({ target: message }) }
+  const idx = new SessionIndex({ sessionQuery })
+  idx.writeCache = async () => {}
+  await idx.buildOne({ header: { id: 's' } }, 'r')
+  const card = idx.search('鲸鱼').sessions[0]
+  assert.deepEqual([card.matches, card.thinkingMatches, card.otherMatches], [1, 42, 0])
+  assert.equal(idx.search('private').total, 0)
+  assert.equal(idx.search('计划', { filters: { eventTypes: ['assistant'] } }).total, 0)
+  assert.equal(idx.search('计划', { filters: { eventTypes: ['tool'] } }).total, 0)
+  assert.equal(idx.search('计划', { filters: { sinceMs: 101 } }).total, 0)
+  const only = idx.search('鲸鱼', { filters: { eventTypes: ['thinking'] } }).sessions[0]
+  assert.equal(only.matches, 0)
+  assert.ok(Number.isFinite(only.score))
+  const file = idx.sessionsMentioning('计划.md')[0]
+  assert.equal(file.thinkingMatches, 1)
+  assert.ok(file.previewOnly)
+  const snapshot = await collectMatches(sessionQuery, 's', '鲸鱼')
+  assert.deepEqual(snapshot.totals, { chat: 1, thinking: 42, other: 0 })
+  assert.equal(await findExcerpt(sessionQuery, 's', '计划', 10, 0), null)
+  const result = matchPage(snapshot, 'thinking', 40)
+  assert.deepEqual(result.items.map(item => item.number), [41, 42])
+  for (const item of result.items) assert.equal(item.text.slice(...item.ranges[0]), '鲸鱼')
+  const api = client()
+  const list = nodes(api.MatchList({ detail: { item: card, result }, ctx: {}, t: api.COPY.zh }))
+  assert.ok(list.some(node => node.children.includes('思考 42 处')))
+  const preview = list.find(node => node.tag.name === 'ToolPreview')
+  assert.ok(nodes(preview.tag(preview.props)).some(node => node.children.includes('思考内容')))
+  assert.ok(list.every(node => !node.children.includes(api.COPY.zh.jump)))
+})
+
+test('side navigation opens the source explicitly while the selected occurrence opens the side itself', () => {
+  const idx = new SessionIndex({})
+  for (const header of [{ id: 'p' }, { id: 's', origin: 'side', parentSession: 'p' }]) {
+    idx.sessions.set(header.id, { header, id: header.id, title: header.id,
+      docs: [{ seq: 1, type: 'user/message', chat: true, text: '鲸鱼' }] })
+  }
+  const item = idx.search('鲸鱼').sessions.find(hit => hit.origin === 'side')
+  assert.equal(item.sourceSession.sessionId, 'p')
+  const api = client()
+  const opened = []
+  const ctx = { uiWorkspace: { openSession: id => opened.push(id) } }
+  const result = { scope: 'chat', totals: { chat: 1 }, positions: [{ seq: 1, count: 1, needle: '鲸鱼' }],
+    items: [{ seq: 1, role: 'user', number: 1, occurrence: 0, text: '鲸鱼', ranges: [[0, 2]] }] }
+  const list = nodes(api.MatchList({ detail: { item, result }, ctx, t: api.COPY.zh }))
+  list.find(n => n.children.includes('打开来源会话')).props.onClick()
+  list.find(n => n.props?.['data-role'] === 'user').props.onClick()
+  assert.deepEqual(opened, ['p', 's'])
+  api.stopFind()
+})
+
+test('manager shows loaded checkout and blocks deletion on unsupported hosts without blocking archive', async () => {
+  const { all, button, render } = await mountedManager([{ id: 'x' }], [], {}, { deletionIssue: 'hostVersion',
+    runtime: { hostVersion: '0.3.0', pluginVersion: '0.3.0', checkout: 'bugKiller' } })
+  all()
+  assert.equal(button('永久删除').disabled, true)
+  assert.equal(button('归档').disabled, false)
+  assert.ok(render().some(n => n.children.some(c => typeof c === 'string' && c.includes('bugKiller'))))
+  assert.ok(render().some(n => n.children.some(c => typeof c === 'string' && c.includes('永久删除已停用'))))
 })

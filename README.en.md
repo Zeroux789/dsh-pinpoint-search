@@ -27,13 +27,13 @@ Search runs locally, supports literal CJK substrings and makes zero model calls.
 2. In that directory's `package.json`, add `dsh-global-search` to the `dsh.profile.bundles` array alongside existing entries. Skip this step if the bundle is already configured.
 3. Restart DSH and click the magnifier in the top-left icon rail to open **Global search**.
 
-Permanent deletion requires verifiable local JSONL session storage.
+The empty search page and session manager show DSH and plugin versions. Local checkouts also show the Git branch loaded at startup. An unknown or older DSH version or missing local JSONL deletion APIs disable permanent deletion with an explanation.
 
 ## What you can find
 
 | Group | Searchable content | What opens |
 | --- | --- | --- |
-| Sessions | Titles, user and assistant messages, tool calls, results and other records, including archived and subagent sessions | A list of occurrences, or the conversation itself for an active title-only match |
+| Sessions | Titles, user and assistant messages, thinking, tool calls and results, including archived sessions, subagents and side conversations | A list of occurrences, or the conversation itself for an active title-only match |
 | Files | Paths and text in every directory of each workspace's default environment | An excerpt and related sessions, with actions to copy the path or reveal the file |
 | Resources | Memories, skills, scheduled tasks, workspaces, and plugin names, descriptions and READMEs | Resource details, or the corresponding workspace, task panel or plugin page |
 | Config | Plugin config keys and current values, plus settings page titles, descriptions and options | In-page details with common secret fields masked |
@@ -46,7 +46,9 @@ Enter a keyword to search. For example, `release` matches `release checklist`. S
 2. Select a chat match to open the conversation at that occurrence. The plugin loads older messages as needed and highlights the matched text. Use the floating find bar to jump between matches or change the query for the current conversation. For folded or unavailable messages, the bar shows a highlighted source excerpt.
 3. Preview archived conversations in place. To return to the conversation, choose **Restore and jump** for a chat match or **Restore and open** for a title-only match. For subagent results, the preview identifies linked sessions that must be restored.
 
-**Tools & other** has a separate count. Tool calls, tool results, task lists and turn status are available as selectable, read-only previews.
+Use **More filters** and select **Thinking** to find an idea the model considered in its recorded thinking. Chat, thinking and tool records have separate counts. Thinking and tool excerpts are highlighted, selectable and read-only. Previewing them keeps archived sessions archived.
+
+Side conversations have their own badge. Choose a chat excerpt to open the side conversation at that occurrence in the main window. **Open source session** returns to its parent. Archived parents open in preview first.
 
 ![Session match details with numbered highlighted snippets, separate chat and tool counts, and a jump action](docs/images/matches-en.png)
 
@@ -54,7 +56,7 @@ Enter a keyword to search. For example, `release` matches `release checklist`. S
 
 ### Find conversations about a file
 
-Open a file result to see the total number of related sessions and up to five entries. References match by filename, ignoring case and directory. Chat and tool occurrences have separate counts. Selecting a related session jumps to chat when available. Tool-only references open a read-only preview. **Back** returns to the file details.
+Open a file result to see the total number of related sessions and up to five entries. References match by filename, ignoring case and directory. Chat, thinking and tool occurrences have separate counts. Selecting a related session jumps to chat when available. References found only in thinking or tool records open a read-only preview. **Back** returns to the file details.
 
 ## Manage sessions by workspace
 
@@ -74,7 +76,7 @@ Select **Manage sessions** at the top right of Search, or right-click a workspac
 
 - File content scanning covers registered workspaces, skips dependency and build directories, and reads files up to 384 KiB. The UI flags incomplete scans of large workspaces.
 - Global search indexes up to 4,000 tool and other records per session and the first 900 characters of each tool result. The match detail page reads the full records.
-- The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. Chat and file contents may contain sensitive text.
+- The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. The first launch after upgrading rebuilds the index. Thinking search uses DSH's index when available. Live sessions, long blocks and local fallback can store thinking text in the plugin cache. Keep the cache private.
 - In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to switch groups and `Esc` to go back or clear the query.
 
 [Implementation and usage details](docs/DETAIL.en.md) · [MIT license](LICENSE)
