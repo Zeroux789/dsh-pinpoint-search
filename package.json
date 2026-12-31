@@ -2,7 +2,7 @@
   "name": "dsh-global-search",
   "version": "0.3.1",
   "type": "module",
-  "description": "Global search for DeepSeek Harness — full-session CJK-aware search with per-occurrence navigation, workspace files, resources, settings and bulk session management. 全局搜索：逐处定位会话、文件、资源与配置，支持批量管理会话，零模型调用。",
+  "description": "Global search for DeepSeek Harness. Jump to exact chat matches, trace files to conversations and manage sessions across workspaces. 搜索归档会话、思考、工具记录、文件、记忆、插件与设置，逐处定位正文，跨工作区管理会话。",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -11,7 +11,7 @@
     "search",
     "cjk"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Zeroux789/dsh-global-search.git"
@@ -36,7 +36,8 @@
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "dsh": {
     "manifestVersion": 1,

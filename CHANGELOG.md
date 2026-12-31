@@ -1,15 +1,49 @@
-# Changelog
+# 更新日志 · Changelog
 
-## 0.3.1 — DSH 0.4 support and faster match details / 适配 DSH 0.4，加快会话详情加载
+## 主分支 · Unreleased
 
-**Requires DSH `0.4.0-rc.2` or later. / 最低要求为 DSH `0.4.0-rc.2`。**
+- 项目许可由 MIT 改为 [Apache-2.0](LICENSE)。已发布的 `v0.3.1` 标签不变，DeepSeek 返回图标的 MIT 许可保留在 [NOTICE](NOTICE)。
+- 重写中英文简介，加入脱敏界面图、与 DSH 官方侧栏搜索的对比，以及按使用场景组织的操作说明。
 
-- Search recorded thinking separately from chat and tool records. Thinking and tools support highlighted, read-only previews. / 新增思考内容搜索。正文、思考和工具记录分别计数，思考和工具支持逐处高亮、只读预览。
-- Show chat matches from a verified local index. Load original previews on demand and read the full session if the index is out of date. File scans no longer delay initial session results. / 核验本地索引后优先显示正文匹配，按需读取预览原文。索引过期时回退到完整读取。文件扫描在后台进行，会话结果可先显示。
-- Search all directories in the default workspace environment. Label page links and show the current and total page numbers in match details. / 支持搜索工作区默认环境中的多个目录。可打开对应页面的结果新增「点击跳转」提示，匹配详情明确显示当前页和总页数。
-- **Permanent deletion now includes linked side conversations and subagents recursively.** Review both counts before confirming. Busy-session checks and interrupted deletion recovery remain in place. / **永久删除父会话时会递归删除关联的侧边对话和子代理。** 确认前请核对分别列出的数量。保留忙碌会话保护和中断恢复机制。
+The main branch now uses [Apache-2.0](LICENSE). The `v0.3.1` tag is unchanged. The DeepSeek back icon retains its MIT terms in [NOTICE](NOTICE). Both READMEs now include a redacted interface illustration, a comparison with built-in search and task-based examples.
 
-Install or upgrade with `pnpm add github:Zeroux789/dsh-global-search#v0.3.1` in the active DSH profile, then restart DSH. / 在当前 DSH profile 下执行 `pnpm add github:Zeroux789/dsh-global-search#v0.3.1` 安装或升级，然后重启 DSH。
+## [0.3.1](https://github.com/Zeroux789/dsh-global-search/compare/v0.3.0...v0.3.1) · 思考内容搜索与会话详情提速
+
+**升级前请确认 DSH 版本至少为 `0.4.0-rc.2`。** 此版本适配新版工作区和侧边对话接口。
+
+### 搜索与定位
+
+- **单独查思考内容。** 在「更多筛选」中选择「思考内容」。详情页将正文、已记录的思考和工具记录分开计数。正文可跳转，思考和工具片段可预览、复制。
+- **先看正文。** 打开会话详情时核对索引版本，核验通过就直接显示正文匹配，按需读取预览原文。会话已更新或无法核验时会重新读取完整记录。
+- **文件结果随后显示。** 「全部」先展示会话、资源和配置。文件扫描覆盖工作区默认环境的多个目录，完成后将结果追加到下方。
+- **跳转目标更清楚。** 「点击跳转」打开对应页面，「跳到这里」定位到正文中的那一次匹配。分页器标明当前页和总页数。侧边对话可以回到来源会话。
+
+### 会话管理
+
+> [!WARNING]
+> 永久删除父会话时，关联的子代理和侧边对话都会递归删除。确认窗口分别列出三类数量。普通分叉和回溯会话会保留。
+
+保留忙碌会话保护和中断恢复。宿主版本或存储接口不满足要求时，永久删除会停用并提示原因。搜索空白页和会话管理窗口可以查看宿主及插件版本。
+
+### English · Search recorded thinking and open chat matches faster
+
+**Requires DSH `0.4.0-rc.2` or later.**
+
+- Search recorded thinking separately. Chat matches support exact jumps. Thinking and tool excerpts support preview and copy.
+- Open chat excerpts from a verified index. Previews load on demand. A changed or unverifiable session triggers a full read.
+- See session, resource and config results while workspace files are scanned. Search multiple directories in the default environment.
+- Distinguish page links from exact jumps, see current and total page numbers, and return from a side conversation to its source.
+- **Deleting a parent permanently deletes linked subagents and side conversations recursively.** Confirm each count before proceeding. Ordinary forks and rewinds are preserved. Busy-session protection and interruption recovery remain enabled. Unsupported hosts disable permanent deletion.
+
+### 安装与升级 · Install or upgrade
+
+在当前 DSH profile 目录运行以下命令，然后重启 DSH。首次安装请参阅[安装说明](README.md#安装与升级)。
+
+Run this command in the active DSH profile and restart DSH. For a new installation, see the [setup guide](README.en.md#install-or-upgrade).
+
+```bash
+pnpm add github:Zeroux789/dsh-global-search#v0.3.1
+```
 
 ## 0.3.0 — workspace session management / 按工作区管理会话
 
