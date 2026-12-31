@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { collectMatches, findExcerpt, findSession, matchPage } from '../lib/session-find.js'
+import { collectMatches, detailMatches, detailScope, findExcerpt, findSession, matchPage } from '../lib/session-find.js'
 import { SessionIndex } from '../lib/session-index.js'
 
 const text = value => ({ type: 'text', text: value })
@@ -41,6 +41,117 @@ test('cards, context pages and filters agree on whole-message occurrences, exclu
     assert.equal(result.totals.chat, filtered.matches)
     assert.equal(result.totals.other, filtered.otherMatches)
   }
+})
+
+test('verified chat pages exclude raw previews until selected and preserve exact jump targets', async () => {
+  const header = { id: 'demo', createdAt: 123 }
+  const events = [
+    user(1, '前文'), user(2, '鲸鱼  WhAle'), user(3, '后文'),
+    { seq: 4, type: 'assistant/message', data: { message: { content: [
+      text('A'.repeat(4500) + '鲸鱼'.repeat(41)), { type: 'reasoning', text: '理由\n鲸鱼' },
+    ] } } },
+    { seq: 5, type: 'tool/call', data: { name: 'read', arguments: '鲸鱼' } },
+    { seq: 6, type: 'tool/result', data: { message: { content: 'x'.repeat(1000) + '\n鲸鱼' } } },
+  ].map(event => ({ ...event, time: event.seq * 10 }))
+  let reads = 0
+  const sessionQuery = { readSession: () => { reads++; return { events } } }
+  const idx = new SessionIndex({ sessionQuery, liveSessions: new Map(),
+    sessionPersistence: { stat: () => ({ header, revision: 1 }) } })
+  idx.writeCache = async () => {}
+  await idx.buildOne({ header }, '1')
+  const full = await collectMatches(sessionQuery, 'demo', '鲸鱼')
+  reads = 0
+  const pane = (scope, current) => detailMatches(idx, 'demo', '鲸鱼', {}, scope, current)
+  const chat = await pane()
+  assert.equal(detailScope(chat), 'chat')
+  assert.equal(chat.partialOther, true)
+  assert.deepEqual(chat.totals, { chat: 42, thinking: 1, other: 1 })
+  assert.deepEqual(chat.groups.chat, full.groups.chat)
+  assert.deepEqual(chat.groups.thinking, [])
+  assert.deepEqual(chat.groups.other, [])
+  for (const offset of [0, 40]) {
+    assert.deepEqual(matchPage(chat, 'chat', offset, 40, true).items, matchPage(full, 'chat', offset, 40, true).items)
+  }
+  const filtered = await detailMatches(idx, 'demo', 'WHALE', { eventTypes: ['user'], untilMs: 20 })
+  assert.equal(filtered.partialOther, false)
+  assert.equal(filtered.totals.chat, 1)
+  assert.equal(reads, 0)
+  const thinking = await pane('thinking', chat)
+  assert.equal(reads, 1)
+  assert.deepEqual(thinking.groups.thinking, full.groups.thinking)
+  assert.deepEqual(thinking.groups.other, [])
+  assert.equal(thinking.partialOther, true)
+  const tools = await pane('other', thinking)
+  assert.equal(reads, 2)
+  assert.equal(tools.partialOther, false)
+  assert.deepEqual(tools.totals, full.totals)
+  assert.deepEqual(tools.groups, full.groups)
+  assert.equal(await pane('chat', tools), tools)
+  assert.equal(await pane('other', tools), tools)
+  assert.equal(reads, 2)
+  const reopened = await pane()
+  assert.deepEqual(reopened.groups.other, [])
+  assert.equal(reopened.partialOther, true)
+})
+
+test('truncated records are searchable even when the indexed prefix has no tool hit', async () => {
+  const header = { id: 'example' }
+  const events = [user(1, '鲸鱼 海豚'), { seq: 2, type: 'tool/result',
+    data: { message: { content: 'X'.repeat(1000) + '鲸鱼' } } }]
+  const idx = new SessionIndex({ liveSessions: new Map(), sessionQuery: { readSession: () => ({ events }) },
+    sessionPersistence: { stat: () => ({ header, revision: 1 }) } })
+  idx.writeCache = async () => {}
+  await idx.buildOne({ header }, '1')
+  const api = client()
+  for (const word of ['鲸鱼', '海豚']) {
+    const chat = await detailMatches(idx, 'example', word, {})
+    const result = { ...matchPage(chat), partialOther: chat.partialOther }
+    const list = nodes(api.MatchList({ detail: { item: {}, result }, ctx: {}, t: api.COPY.zh }))
+    assert.ok(list.some(node => node.children.includes('查找工具记录')))
+    const checked = await detailMatches(idx, 'example', word, {}, 'other', chat)
+    assert.equal(checked.partialOther, false)
+    assert.equal(detailScope(checked, 'other'), 'other')
+    assert.equal(checked.totals.other, word === '鲸鱼' ? 1 : 0)
+  }
+})
+
+test('live sequence, instance, persisted revision and failed verification all guard detail reads', async () => {
+  const header = { id: 's', createdAt: 456 }
+  const live = { seq: 1 }
+  const liveSessions = new Map([['s', live]])
+  let revision = 1
+  let events = [user(1, '词')]
+  const idx = new SessionIndex({ liveSessions, sessionQuery: { readSession: () => ({ events }) },
+    sessionPersistence: { stat: () => ({ header, revision }) } })
+  idx.writeCache = async () => {}
+  await idx.buildOne({ header, live: true }, 'live:s')
+  const open = () => detailMatches(idx, 's', '词', {})
+  assert.ok((await open()).indexed)
+  events = [...events, user(2, '词')]
+  live.seq++
+  assert.equal((await open()).totals.chat, 2)
+  liveSessions.set('s', { seq: 1 })
+  assert.equal((await open()).indexed, undefined)
+  liveSessions.clear()
+  assert.equal((await open()).indexed, undefined)
+  events.push({ seq: 3, type: 'tool/call', data: { name: 'read', arguments: '词' } })
+  await idx.buildOne({ header }, '1')
+  const first = await open()
+  assert.ok(first.indexed)
+  events = [user(1, '词词词')]
+  revision++
+  const changed = await detailMatches(idx, 's', '词', {}, 'other', first)
+  assert.deepEqual(changed.totals, { chat: 3, thinking: 0, other: 0 })
+  assert.equal(detailScope(changed, 'other'), 'chat')
+  assert.equal((await open()).totals.chat, 3)
+  revision = 1
+  idx.sessionPersistence.stat = () => { throw new Error('unavailable') }
+  assert.equal((await open()).totals.chat, 3)
+  idx.sessionPersistence.stat = () => { liveSessions.set('s', live); return { header, revision } }
+  assert.equal((await open()).indexed, undefined)
+  liveSessions.clear()
+  idx.sessions.get('s').recovered = true
+  assert.equal(await idx.currentEntry('s'), undefined)
 })
 
 test('a session click opens the context page, then row 41 navigates to the selected repeat', async () => {

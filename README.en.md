@@ -77,7 +77,7 @@ Select **Manage sessions** at the top right of Search, or right-click a workspac
 ## Search scope and limits
 
 - File content scanning covers registered workspaces, skips dependency and build directories, and reads files up to 384 KiB. The UI flags incomplete scans of large workspaces.
-- Global search indexes up to 4,000 tool and other records per session and the first 900 characters of each tool result. The match detail page reads the full records.
+- Global search indexes up to 4,000 tool and other records per session and the first 900 characters of each tool result. Match details use the verified index for chat. Select **Tools & other** or **Search tool records** to check the full records.
 - The session index lives in `DSH_HOME/cache/dsh-global-search/` and can be rebuilt by clearing that cache. The local cache holds chat, thinking and some tool text. The first launch after upgrading fills in thinking for sessions previously delegated to DSH search. Keep the cache private.
 - In the search field, use `↑` / `↓` to select, `Enter` to open, `Tab` to switch groups and `Esc` to go back or clear the query.
 

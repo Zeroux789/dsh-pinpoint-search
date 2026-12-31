@@ -17,7 +17,7 @@ A plugin row is split by *what matched*: its identity and docs land in Resources
 
 ## Session search and file scans
 
-The plugin builds a local index from DSH's `sessionQuery`. Searches run against chat, thinking and tool records in memory. Opening match details reads the selected conversation for exact occurrences and highlights. Responses and thinking count separately. Only recorded `reasoning` text is included, excluding redacted blocks, signatures and context replacement copies.
+The plugin builds a local index from DSH's `sessionQuery`. Searches run against chat, thinking and tool records in memory. Each time you open match details, the plugin checks the stored revision or the live session instance and sequence number. A verified index supplies chat excerpts and jump targets. Thinking and tool previews load original records on demand. A changed or unverifiable version triggers a full read. Responses and thinking count separately. Only recorded `reasoning` text is included, excluding redacted blocks, signatures and context replacement copies.
 
 **All** returns sessions, resources and settings first and appends files when the scan finishes. Changing the query cancels the preceding scan. **Click to open** indicates page navigation. **Jump here** locates a specific chat occurrence.
 
@@ -115,7 +115,7 @@ The index is derived data: deleting the cache directory is safe and regenerates 
 
 ## Known limitations
 
-- The v6 index caches full user messages, replies and thinking locally. On upgrade, sessions previously delegated to DSH for thinking search are reindexed. Complete v6 caches remain usable. Other records are limited to 4,000 per session and tool results to 900 characters in global search. The detail page counts complete records.
+- The v6 index caches full user messages, replies and thinking locally. On upgrade, sessions previously delegated to DSH for thinking search are reindexed. Complete v6 caches remain usable. Other records are limited to 4,000 per session and tool results to 900 characters in global search. When the index is truncated, match details show a lower bound (≥) for tool hits or **Search tool records** if the indexed portion has no hits. Opening that category checks the full records and shows the exact count.
 - File content search has a 1.6 s soft deadline and a depth cap; very large trees may be truncated (the panel says so).
 - A config hit shows its detail inside the page; it does not navigate the Settings page for you.
 - The HTTP routes accept loopback callers only and require the plugin's own marker header.

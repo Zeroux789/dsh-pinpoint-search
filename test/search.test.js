@@ -243,16 +243,22 @@ test('host pages all matches and invalidates snapshots and previews after sessio
     else process.env.DSH_HOME = old })
   const routes = new Map()
   const archivedSessionIds = []
-  const records = Array.from({ length: 95 }, (_, i) => ({ header: { id: String(i) } }))
+  const records = Array.from({ length: 95 }, (_, i) => ({ header: { id: String(i) }, live: true }))
+  const sessions = new Map(records.map(({ header }) => [header.id, { seq: 3 }]))
+  let reads = 0
   await mkdir(join(dir, 'memory'))
   await apply({
     webServer: { register(route) { routes.set(route.path.split('/').pop(), route.handler); return () => {} } },
     effect: fn => t.after(fn()),
-    sessionQuery: { listSessions: () => records, readSession: () => ({ events: [
-      { data: { content: '分页测试'.repeat(43) }, type: 'user/message', seq: 1 },
-      { data: { message: { content: [{ type: 'reasoning', text: '分页思考'.repeat(41) }] } }, type: 'assistant/message', seq: 3 },
-      { data: { message: { content: '分页工具' } }, type: 'tool/result', seq: 2 },
-    ] }) },
+    sessions,
+    sessionQuery: { listSessions: () => records, readSession: () => {
+      reads++
+      return { events: [
+        { data: { content: '分页测试'.repeat(43) }, type: 'user/message', seq: 1 },
+        { data: { message: { content: [{ type: 'reasoning', text: '分页思考'.repeat(41) }] } }, type: 'assistant/message', seq: 3 },
+        { data: { message: { content: '分页工具' } }, type: 'tool/result', seq: 2 },
+      ] }
+    } },
     workspaceRegistry: {
       list: () => [{ id: 'demo', title: 'Demo', defaultEnvironmentId: 'env' }],
       environments: {
@@ -305,9 +311,13 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.equal(first.sessions.length, 12)
   assert.equal(first.sessions[0].matches, 43)
   const matchRequest = { kind: 'session-matches', sessionId: first.sessions[0].sessionId, query: '分页' }
+  reads = 0
   const page = await call('detail', matchRequest)
+  assert.equal(reads, 0)
+  assert.equal(page.indexed, undefined)
   assert.deepEqual(page.totals, { chat: 43, thinking: 41, other: 1 })
   const thinking = await call('detail', { ...matchRequest, scope: 'thinking', page: 1, token: page.token })
+  assert.equal(reads, 1)
   assert.equal(thinking.items[0].number, 41)
   assert.deepEqual(thinking.positions, [])
   assert.equal(thinking.scope, 'thinking')
@@ -320,6 +330,7 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.deepEqual(last.items.map(row => row.number), [41, 42, 43])
   assert.equal(last.items[0].occurrence, 40)
   assert.equal(last.positions[0].count, 43)
+  assert.equal(reads, 1)
   const refresh = await call('detail', { ...matchRequest, kind: 'session-find' })
   assert.deepEqual(refresh.chat, last.positions)
   const filtered = await call('detail', { ...matchRequest, kind: 'session-find', filters: { eventTypes: ['assistant'] } })
@@ -328,6 +339,12 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.equal(tools.items[0].seq, 2)
   assert.equal(tools.items[0].type, 'tool/result')
   assert.deepEqual(tools.positions, [])
+  const reopened = await call('detail', matchRequest)
+  assert.notEqual(reopened.token, page.token)
+  sessions.get(matchRequest.sessionId).seq++
+  const previousReads = reads
+  await call('detail', matchRequest)
+  assert.equal(reads, previousReads + 1)
   const all = [...first.sessions]
   const next = { group: 'sessions', snapshot: first.snapshot }
   for (const offset of [12, 52, 92]) all.push(...(await call('query', { ...next, offset })).rows)
