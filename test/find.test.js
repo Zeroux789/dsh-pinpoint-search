@@ -62,6 +62,9 @@ test('a session click opens the context page, then row 41 navigates to the selec
   assert.deepEqual(opened, [])
   const detail = api.store.get().detail
   const tree = api.MatchList({ detail, ctx, t: api.COPY.zh })
+  const labels = view => nodes(view).filter(node => node.tag === 'option').map(node => node.children[0])
+  assert.deepEqual(labels(tree), ['第 1 页，共 2 页', '第 2 页，共 2 页'])
+  assert.deepEqual(labels(api.MatchList({ detail, ctx, t: api.COPY.en })), ['Page 1 of 2', 'Page 2 of 2'])
   const button = tree.children.find(node => node?.props?.className === 'dgs-match-item').children[0]
   button.props.onClick()
   assert.deepEqual(opened, ['demo'])
