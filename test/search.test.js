@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { Catalog } from '../lib/catalog.js'
-import { SessionIndex } from '../lib/session-index.js'
+import { ResourceCatalog } from '../lib/resources.js'
+import { SessionIndex, sessionWorkspaces } from '../lib/session-index.js'
 import { collectMatches, findSession, findExcerpt, matchPage } from '../lib/session-find.js'
-import { readPreview, searchFiles } from '../lib/file-search.js'
+import { isInsideRoots, readPreview, searchFiles } from '../lib/file-search.js'
 import { buildSnippet, parseQuery, scoreText } from '../lib/text.js'
 import { apply } from '../lib/index.js'
 
@@ -58,11 +59,17 @@ test('restore and re-archive are reflected in searches and file references befor
 })
 
 test('workspace filter and labels respect explicit ownership and the nearest nested fallback', () => {
-  const idx = new SessionIndex({ workspaceRegistry: { list: () => [
-    { id: 'root', path: 'D:/work/', sessionIds: ['explicit'] },
-    { id: 'child', path: 'D:/work/pkg/', sessionIds: ['linked'] },
-  ] } })
-  for (const [id, cwd] of [['explicit', 'D:/work/pkg'], ['nested', 'D:\\work\\pkg\\lib'], ['linked', 'D:/elsewhere'], ['unassigned', 'D:/workshop']]) {
+  const idx = new SessionIndex({ workspaceRegistry: {
+    environments: {
+      get: path => ({ resources: [{ kind: 'dir', path }] }),
+      mainDirectory: path => path,
+    },
+    list: () => [
+      { id: 'root', defaultEnvironmentId: '/work/', sessionIds: ['explicit'] },
+      { id: 'child', defaultEnvironmentId: '/work/pkg/', sessionIds: ['linked'] },
+    ],
+  } })
+  for (const [id, cwd] of [['explicit', '/work/pkg'], ['nested', '\\work\\pkg\\lib'], ['linked', 'D:/elsewhere'], ['unassigned', '/workshop']]) {
     idx.sessions.set(id, { id, header: { cwd }, title: 'demo', docs: [] })
   }
   const search = workspaceId => idx.search('demo', { filters: { workspaceId } }).sessions
@@ -245,7 +252,11 @@ test('host pages all matches and invalidates snapshots and previews after sessio
       { data: { message: { content: '分页工具' } }, type: 'tool/result', seq: 2 },
     ] }) },
     workspaceRegistry: {
-      list: () => [{ id: 'demo', title: 'Demo', path: dir }],
+      list: () => [{ id: 'demo', title: 'Demo', defaultEnvironmentId: 'env' }],
+      environments: {
+        get: () => ({ resources: [{ kind: 'dir', path: dir }] }),
+        mainDirectory: () => dir,
+      },
       archivedSessionIds,
       archiveSession: id => archivedSessionIds.push(id),
     },
@@ -319,4 +330,39 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.notEqual((await call('detail', { ...matchRequest, token: before.token })).token, before.token)
   const refreshed = await call('query', { query: '分页', kinds: ['sessions'], filters: { archived: 'yes' } })
   assert.deepEqual(refreshed.sessions.map(row => row.sessionId), [selected])
+})
+
+test('default environment directories share a filter, support previews and avoid duplicate hits', async t => {
+  const main = await temp(t)
+  const secondary = await temp(t)
+  const nested = join(main, 'nested')
+  await mkdir(nested)
+  const file = join(secondary, 'demo.txt')
+  await writeFile(file, 'needle')
+  await writeFile(join(nested, 'demo.txt'), 'needle')
+  const registry = {
+    list: () => [{ id: 'ws', defaultEnvironmentId: 'env' }, { id: 'missing', sessionIds: ['registered'] }],
+    environments: {
+      get: id => id === 'env' ? { resources: [
+        { kind: 'dir', path: secondary }, { kind: 'dir', path: main }, { kind: 'dir', path: nested },
+        { kind: 'url', path: tmpdir() }, { kind: 'dir', path: 'relative' },
+      ] } : undefined,
+      mainDirectory: () => main,
+    },
+  }
+  const { spaces, resolveWorkspace } = sessionWorkspaces(registry)
+  assert.deepEqual(spaces[0].directories, [main, secondary, nested])
+  assert.equal(spaces[0].path, main)
+  assert.equal(resolveWorkspace('registered', secondary).id, 'missing')
+  assert.equal(resolveWorkspace('other', secondary).id, 'ws')
+  const roots = new SessionIndex({ workspaceRegistry: registry }).workspaces()
+  const { files } = await searchFiles(roots, 'needle', { filters: { workspaceId: 'ws' } })
+  assert.equal(files.length, 2)
+  assert.equal(isInsideRoots(roots, file), true)
+  assert.equal(isInsideRoots(roots, join(tmpdir(), 'outside')), false)
+  assert.equal((await readPreview(roots, file)).text, 'needle')
+  const catalog = new ResourceCatalog({ ctx: { workspaceRegistry: registry }, home: main })
+  await catalog.ensure()
+  const hits = catalog.search(secondary).resources
+  assert.deepEqual(hits.map(row => row.link), [{ type: 'workspace', value: 'ws' }])
 })

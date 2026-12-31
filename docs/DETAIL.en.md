@@ -9,7 +9,7 @@ A sidebar entry that opens the search page in the main area.
 | Group | Content | Source |
 |---|---|---|
 | Sessions | User and assistant text, tool calls and tool results from every session, **archived sessions included** | Official `ctx.sessionQuery` read APIs feeding a plugin-owned derived index |
-| Files | File names and file contents inside every registered workspace (files ≤ 384 KB; dependency and build directories skipped) | Direct workspace scan |
+| Files | File names and file contents in all directories of each workspace's default environment (files ≤ 384 KB; dependency and build directories skipped) | Direct workspace scan |
 | Resources | Memories (frontmatter plus body), skills (name/description/source), scheduled tasks (title/prompt/schedule), workspaces (name/path), and **plugins** (name, description, README text) | `DSH_HOME/memory/**/*.md` + `ctx.skills` / `ctx.schedule` / `ctx.workspaceRegistry` / `ctx.configEditor` |
 | Config | (1) Plugin config keys and their current values; (2) each Client settings page's title and description; (3) the option text inside those pages, with the English counterpart | `ctx.configEditor` plus the `ctx.locale.register` dictionaries compiled into Client bundles |
 
@@ -41,7 +41,9 @@ This happens in the background right after the plugin loads (about 1–2 s) and 
 - Search includes session titles. Space-separated terms must appear together in one searchable field or file body. Exact phrases get priority.
 - Each group starts with up to 12 items. Select a group and use Load more for up to 40 further matches at a time. After three minutes or a new search, loading more refreshes the results.
 - Archived sessions open in a read-only preview. Common secret fields are masked in plugin configuration. File contents and chat messages may still contain sensitive text.
-- Open **Manage sessions** from the Search header or from the sidebar workspace or session context menu. Filter and bulk archive, restore or permanently delete sessions across workspaces. The session context menu also supports single-session deletion. Archive and restore use the workspace service. Permanent deletion relies on DSH `0.3.0-rc.5` internals and requires a verified local JSONL revision, directory and write lock. It cannot be undone and includes every descendant of a selected parent. If any member fails verification, the whole group is skipped. Expand subagents to read their details. Subagents with missing parents appear as separate rows. Plugin startup recovers interrupted deletions, and groups with pending recovery are protected from deletion.
+- Open **Manage sessions** from the Search header or the workspace or session context menu. Filter, select and manage sessions across workspaces. Archive and restore use DSH's workspace service.
+- Requires DSH `0.4.0-rc.2` or later. Permanent deletion relies on internal host APIs and local JSONL storage. Both context-menu and bulk deletion show separate counts for selected sessions, subagents and side conversations. Deletion follows subagents and side conversations recursively. Ordinary forks and rewinds are kept. Expand linked sessions to inspect their details. Orphans appear separately.
+- Permanent deletion cannot be undone. The plugin checks relationships, log revisions, directories and write locks. A busy or unverifiable member blocks the whole group. At startup the plugin rolls back uncommitted moves and finishes committed cleanup. Groups awaiting recovery are protected from deletion.
 
 - **Top-left global icon list** (the row that holds Plugins and Scheduled tasks): the icon opens the search page in the main area. The **Back** button stays visible above the scrolling list, next to the result counts or detail title. Hover to see the destination. The `×` inside the search field only clears the keywords.
 - Re-entering the page keeps the last keywords, tab, results, and scroll position.
@@ -76,7 +78,7 @@ Above the results: the group segments (**All / Sessions / Files / Resources / Co
 
 | Control | Options | Effect |
 |---|---|---|
-| Workspace: (all / one) | All workspaces or one | Keeps only Sessions and files under that workspace (by session `cwd` prefix) |
+| Workspace: (all / one) | All workspaces or one | Uses registered membership first, then the closest matching directory. Files span all directories of the default environment. |
 | Time: (all / preset / range) | Any time / Today / 7 / 30 / 180 days, plus a month calendar for a range | Sessions filter by the matched event's time, files by modification time |
 | Archived: (all / active / archived) | Three states | Filters by the workspace-scoped archive set; shown on the All and Sessions tabs |
 | More filters | Hit location (any / mine / assistant / tool), file type (any / code / docs / config) | Event type and file extension buckets |
