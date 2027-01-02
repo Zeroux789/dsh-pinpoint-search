@@ -4,7 +4,7 @@
 
 **中文** · [English](README.en.md) · [安装](#安装与升级) · [功能对比](#和官方搜索有什么区别) · [会话管理](#跨工作区管理会话) · [更新日志](CHANGELOG.md) · [操作手册](docs/DETAIL.md)
 
-[![稳定版](https://img.shields.io/badge/插件-v0.3.5-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.5)
+[![稳定版](https://img.shields.io/badge/插件-v0.3.6-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.6)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![许可](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![检查](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
@@ -40,7 +40,7 @@
 需要 **DSH `0.4.0-rc.2` 或更高版本**。在当前 DSH profile 目录 `DSH_HOME/profiles/<profile>` 中执行以下命令。Windows 桌面版默认目录是 `%USERPROFILE%\.dsh\profiles\desktop`。
 
 ```bash
-pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.5
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.6
 ```
 
 首次安装时，在该目录的 `package.json` 中将 `dsh-pinpoint-search` 加入 `dsh.profile.bundles` 数组，保留原有条目。升级时可跳过这一步。
@@ -66,6 +66,8 @@ pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.5
 - **回到原始讨论。** 侧边对话可独立打开，点「打开来源会话」回到父会话。归档结果先预览，恢复子代理前会提示需要一同恢复的会话。
 
 ### 2. 从文件找回讨论
+
+**在 Better Sidebar 中继续查找。** 搜 `import`，切到「文件」。每个文件只显示一条结果，列出完整路径和正文匹配次数。点开文件，选择「侧边栏打开」，查找栏会自动填入 `import` 并高亮匹配。点「下一个」或「上一个」即可逐处查看。Better Sidebar 为可选插件，DSH 自带的查看器也支持在部分格式中查找。
 
 比如项目里的 `release.yml` 改过好几次，你想知道当初为什么加了某个步骤。
 

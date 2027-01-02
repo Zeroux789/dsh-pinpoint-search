@@ -1,5 +1,19 @@
 # 更新日志 · Changelog
 
+## [0.3.6](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.5...v0.3.6) · 兼容 Better Sidebar / Better Sidebar integration
+
+**兼容 Better Sidebar。** 在「文件」中搜索 `import`，点开正文命中的文件，再选「侧边栏打开」。Better Sidebar 会自动展开查找栏，填入 `import` 并高亮匹配内容。点「下一个」或「上一个」就能逐处查看。未安装 Better Sidebar 时，支持查找的 DSH 内置查看器也能使用此功能。
+
+- 同一文件只显示一条结果，列出完整路径、首处命中的行号和正文匹配总数。不同目录下的同名文件仍分开显示。
+- 修复工作区目录重叠、目录链接和硬链接可能导致的重复结果。
+- 打开前检查文件是否已移动、删除或修改。侧栏不支持当前格式时，可直接用文件管理器定位。
+
+**Better Sidebar integration.** Search for `import` in **Files**, select a content match and choose **Open in sidebar**. Better Sidebar opens its Find bar with `import` already entered and highlights matches. Use **Next** and **Previous** to move between them. Search also works with compatible built-in DSH viewers when Better Sidebar is absent.
+
+- File results show the full path, first matching line and total content matches in one row per file. Separate files with the same name keep their own rows.
+- Fixed duplicate results from overlapping workspace folders, directory aliases and hard links.
+- The plugin checks for moved, deleted or modified files before opening them. The file manager remains available for formats without a sidebar preview.
+
 ## [0.3.5](https://github.com/Zeroux789/dsh-pinpoint-search/compare/v0.3.4...v0.3.5) · 界面名称 / Display name
 
 搜索页、插件管理和详情页恢复原名「全局搜索」，版本信息与图标标签也恢复原样。项目名和包名仍为 `dsh-pinpoint-search`。

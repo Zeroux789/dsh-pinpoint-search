@@ -23,6 +23,13 @@ The plugin builds a local index from DSH's `sessionQuery`. Searches run against 
 
 **All** returns sessions, resources and settings first and appends files when the scan finishes. Changing the query cancels the preceding scan. **Click to open** indicates page navigation. **Jump here** locates a specific chat occurrence.
 
+## Find text in the sidebar
+
+Select a content match in **Files** and choose **Open in sidebar**. When **Better Sidebar** is enabled, supported editors open the Find bar and highlight the current query. Use **Previous** and **Next** to navigate. Without Better Sidebar, Global search uses the built-in DSH viewer.
+
+- A filename or path match may have no matching text. Image and PDF previews depend on the enabled viewers. Very long lines can limit a file to preview mode.
+- Search again if the file has moved or changed. If a session is required, open one in the file’s workspace. Use **Show in file manager** when no sidebar preview is available.
+
 ## Where the settings page text comes from
 
 Settings pages are rendered by Client plugins and have no Host-side enumeration API; the shipped Client packages also keep only manifest metadata in `locale/*.json`, while the real UI dictionary is compiled into `lib/client.js` and registered at runtime through `ctx.locale.register(NS, { zh, en, … })`.

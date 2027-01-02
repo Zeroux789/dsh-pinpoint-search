@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile, mkdir, link, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -219,6 +219,45 @@ test('UI settings survive filtering, secrets never enter config search or detail
   assert.doesNotMatch(JSON.stringify(cat.detail('config:demo')), /sensitive-test/)
 })
 
+test('overlapping roots, aliases and hard links yield one row per physical file before pagination', async t => {
+  const base = await temp(t)
+  const folder = join(base, 'folder')
+  const alias = join(base, 'alias')
+  await mkdir(folder)
+  await mkdir(join(folder, 'sub'))
+  const file = join(folder, 'same.txt')
+  await writeFile(file, 'needle needle')
+  await link(file, join(folder, 'other.txt'))
+  await writeFile(join(folder, 'sub', 'same.txt'), 'needle')
+  await symlink(folder, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const roots = [{ id: 'a', path: folder }, { id: 'b', path: alias }, { id: 'c', path: join(folder, 'sub') }]
+  const found = await searchFiles(roots, 'needle')
+  assert.equal(found.total, 2)
+  assert.deepEqual(found.files.map(row => row.matches), [2, 1])
+  assert.equal(found.scanned, 3)
+  assert.equal((await searchFiles(roots, 'needle', { limit: 1 })).total, 2)
+  assert.equal((await searchFiles(roots, 'needle', { filters: { workspaceId: 'b' } })).total, 2)
+  assert.equal((await searchFiles(roots, 'other.txt')).files[0].name, 'other.txt')
+  await writeFile(join(folder, 'photo.png'), 'ignored')
+  await link(join(folder, 'photo.png'), join(folder, 'photo-copy.png'))
+  assert.equal((await searchFiles(roots, 'photo')).total, 1)
+})
+
+test('path-only hard links merge even if the deadline expires before reading content', async t => {
+  const dir = await temp(t)
+  const file = join(dir, 'a-photo.txt')
+  await writeFile(file, 'demo')
+  await link(file, join(dir, 'b-photo.txt'))
+  // The root and both names fit the budget. The first content read does not.
+  let tick = 0
+  t.mock.method(Date, 'now', () => ++tick)
+  const found = await searchFiles([{ path: dir }], 'photo', { deadlineMs: 3 })
+  assert.equal(found.scanned, 2)
+  assert.equal(found.truncated, true)
+  assert.equal(found.total, 1)
+  assert.equal(found.files.length, 1)
+})
+
 test('exact filename after 24 body matches wins, multi-word file terms must all match', async t => {
   const dir = await temp(t)
   const roots = [{ id: 'w', path: dir }]
@@ -227,9 +266,15 @@ test('exact filename after 24 body matches wins, multi-word file terms must all 
   const result = await searchFiles(roots, 'target.txt', { limit: 12, deadlineMs: 10000 })
   assert.equal(result.total, 25)
   assert.equal(result.files[0].name, 'target.txt')
+  await writeFile(join(dir, 'many.txt'), '重复 重复\n'.repeat(40))
+  const grouped = await searchFiles(roots, '重复')
+  assert.equal(grouped.total, 1)
+  assert.equal(grouped.files[0].matches, 80)
   assert.equal(result.files.length, 12)
   assert.equal((await searchFiles(roots, '会话 香蕉')).files.length, 0)
-  assert.equal((await searchFiles(roots, '会话 西瓜')).files.length, 1)
+  const separate = await searchFiles(roots, '会话 西瓜')
+  assert.equal(separate.files.length, 1)
+  assert.equal(separate.files[0].separateTerms, true)
   assert.equal((await searchFiles(roots, '会话', { deadlineMs: -1 })).truncated, true)
   assert.equal(await readPreview(roots, join(dir, '..', 'outside.txt')), undefined)
   assert.equal((await readPreview(roots, join(dir, 'target.txt'), 2)).text, '西瓜\n…')
@@ -286,7 +331,28 @@ test('host pages all matches and invalidates snapshots and previews after sessio
   assert.equal(status.workspaces[0].id, 'demo')
   const target = join(dir, '分页测试')
   await writeFile(target, 'demo')
+  const long = join(dir, 'long.txt')
+  await writeFile(long, 'a'.repeat(130000) + 'end')
+  const source = await call('detail', { kind: 'file-source', path: long })
+  assert.ok(source.file.text.endsWith('end'))
+  assert.equal((await call('detail', { kind: 'file-source', path: join(dir, '..', 'outside') })).ok, false)
   const related = await call('detail', { kind: 'file', path: target })
+  const check = path => call('detail', { kind: 'file-check', path })
+  assert.deepEqual(await check(target), { ok: true, modified: related.file.modified, bytes: 4 })
+  assert.equal((await check(dir)).ok, false)
+  assert.equal((await check(join(dir, '..', 'outside'))).ok, false)
+  const archive = join(dir, 'old.zip')
+  await writeFile(archive, Buffer.from([1, 0, 3]))
+  assert.equal((await readPreview([{ path: dir }], archive)).binary, true)
+  assert.equal((await call('detail', { kind: 'file-source', path: archive })).ok, false)
+  await rm(archive)
+  assert.equal((await check(archive)).ok, false)
+  assert.equal((await call('detail', { kind: 'file', path: archive })).ok, false)
+  assert.equal((await call('reveal', { path: archive })).ok, false)
+  assert.equal((await call('detail', { kind: 'file-source', path: long })).file.bytes, 130003)
+  assert.equal((await searchFiles([{ path: dir }], 'end')).files.find(row => row.path === long).longLine, true)
+  await writeFile(long, 'a'.repeat(400000))
+  assert.equal((await call('detail', { kind: 'file-source', path: long })).ok, false)
   assert.equal(related.relatedSessionTotal, 95)
   assert.equal(related.sessions.length, 5)
   assert.ok(related.sessions.every(row => row.matches === 43 && row.otherMatches === 0))

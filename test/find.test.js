@@ -621,6 +621,269 @@ test('tool previews show the highlighted context without opening or restoring a 
   }
 })
 
+test('file results show one row per full path in both tabs and prefer a content hit', () => {
+  const api = client()
+  const first = { kind: 'file', path: 'D:\\notes\\a.txt', matchIn: 'path' }
+  const content = { ...first, path: 'd:/NOTES/a.txt', matchIn: 'content', matches: 4 }
+  const different = { ...content, path: 'D:/elsewhere/a.txt' }
+  for (const tab of ['all', 'files']) {
+    const extended = { ...first, path: '\\\\?\\D:\\notes\\a.txt' }
+    const dots = { ...first, path: 'd:/notes//folder/.././a.txt' }
+    const unc = { ...first, path: '\\\\server\\share\\a.txt' }
+    const uncAlias = { ...first, path: '//?/UNC/SERVER/share/a.txt' }
+    const [group] = api.groupItems({ files: [first, content, extended, dots, different, unc, uncAlias] }, tab, false)
+    assert.deepEqual([...group.items], [content, different, unc])
+  }
+})
+
+test('only text results without a default code viewer request the explicit sidebar search view', () => {
+  const api = client()
+  const ctx = {
+    sidebarRightTabs: { get: kind => kind === 'pinpoint-search.file' },
+    documentPreviews: { getSnapshot: () => [
+      { id: 'viewer/markdown', extensions: ['md'] },
+      { id: 'viewer/code', extensions: ['js', 'md'] },
+    ] },
+  }
+  for (const path of ['/a.txt', '/b.MD', '/README']) assert.equal(api.useSourceViewer(ctx, { path, line: 1 }), true)
+  assert.equal(api.useSourceViewer(ctx, { path: '/index.js', line: 1 }), false)
+  assert.equal(api.useSourceViewer(ctx, { path: '/index.js', line: 1 }, 'x\n'.repeat(5001)), true)
+  assert.equal(api.useSourceViewer(ctx, { path: '/image.png' }), false)
+  ctx.sidebarRightTabs.candidates = () => [{ kind: 'editor' }]
+  assert.equal(api.useSourceViewer(ctx, { path: '/b.md', line: 1 }, '', 'dsh-resource://file/session/one//b.md'), false)
+})
+
+test('file details retain their actions and use the target workspace and native Find in the correct sidebar tab', async () => {
+  const file = { path: 'D:\\a b\\文件#1.js', name: '文件#1.js', workspaceId: 'other', line: 8 }
+  const detail = { item: file, result: { ok: true, kind: 'file', file: { ...file, text: 'original' } } }
+  let address, options, mounted, opened = false, input, steps = 0
+  const field = { dispatchEvent(event) { input = [event.type, this.value] } }
+  const viewer = {
+    querySelector(selector) {
+      if (selector === '.cm-editor') return {}
+      if (selector.includes('button[name="next"]')) return { click() { steps++ } }
+      if (selector.includes('input[name="search"]')) return opened ? field : null
+      if (selector.startsWith('button')) return { click() { opened = true } }
+    },
+    querySelectorAll: () => [],
+  }
+  const preview = {
+    getAttribute: () => address, getClientRects: () => [1], closest: () => null,
+    querySelector: sel => sel.includes('data-code-viewer') ? viewer : null,
+  }
+  const other = { ...preview, getAttribute: () => 'wrong', querySelector: () => { throw Error('wrong preview') } }
+  const api = client({ Event, document: { querySelectorAll: () => [other, preview] } })
+  const ctx = {
+    layout: { selectPanel(id) { assert.equal(id, null); mounted = 'current' } },
+    uiWorkspace: { mainReference: { sessionId: 'current' } },
+    workspaces: { list: { getSnapshot: () => ({
+      items: [{ workspaceId: 'other', sessionIds: ['archived', 'owner'] }], archivedSessionIds: ['archived'],
+    }) } },
+    sidebarRight: { mounted: { getSnapshot: () => mounted }, openResource(url, opts) { address = url; options = opts } },
+  }
+  const t = api.COPY.zh
+  api.store.set({ query: 'a+b', detail })
+  const row = api.ResultRow({ item: { ...file, kind: 'file', matchIn: 'content', matches: 3 }, ctx, t })
+  assert.ok(nodes(row).some(n => n.children.includes('匹配 3 处')))
+  assert.ok(!nodes(row).some(n => n.tag === 'button'))
+  const tree = nodes(api.DetailPane({ detail, ctx, t }))
+  const actions = tree.find(n => n.props?.className === 'dgs-actions').children
+  assert.equal(actions.at(-2).children[0], t.reveal)
+  assert.equal(actions.at(-2).props.className, 'dgs-btn')
+  assert.equal(actions.at(-1).children[0], '侧边栏打开')
+  assert.equal(actions.at(-1).props.className, 'dgs-btn dgs-primary')
+  const path = nodes(row).find(n => n.props?.className === 'dgs-file-path')
+  assert.equal(path.children[0].props.text, file.path)
+  assert.ok(tree.some(n => n.children.includes('original')))
+  const button = tree.find(n => n.children.includes(t.openSidebar))
+  await button.props.onClick()
+  assert.equal(address, 'dsh-resource://file/session/owner/D:/a%20b/%E6%96%87%E4%BB%B6%231.js')
+  assert.equal(options.destination, 'sidebar')
+  assert.equal(options.params.line, 8)
+  assert.deepEqual(input, ['input', 'a+b'])
+  assert.equal(steps, 1)
+  assert.ok(!nodes(api.DetailPane({ detail, ctx: {}, t })).some(n => n.children.includes(t.openSidebar)))
+})
+
+test('Better Sidebar opens CodeMirror Find for the visible file and commits its query without replacing text', async () => {
+  const file = { path: 'D:\\notes\\demo.md', line: 3, kind: 'file' }
+  const detail = { item: file, result: { ok: true, kind: 'file', file: { ...file, text: 'import' } } }
+  const events = []
+  const field = { getClientRects: () => [1], closest: () => null,
+    dispatchEvent(event) { events.push([event.type, this.value]) } }
+  const options = ['case', 're', 'word'].map(name => ({ name, checked: true }))
+  let shown = false
+  const cm = {
+    querySelectorAll: s => s.includes('checkbox') ? options : [],
+    querySelector(s) {
+      if (s.includes('input[name="search"]')) return shown ? field : null
+      if (s.includes('button[name="next"]')) return { click() { events.push('next') } }
+      return null
+    },
+  }
+  const editor = (session, title, visible = true) => ({
+    getClientRects: () => visible ? [1] : [],
+    closest: s => s === '[data-sidebar-right-session]' ? { getAttribute: () => session } : null,
+    querySelector(s) {
+      if (s === 'input[title]') return { title }
+      if (s.includes('.cm-editor')) return cm
+      if (s.includes('Ctrl/Cmd+F')) return { click() { shown = true; events.push([session, title, visible]) } }
+    },
+  })
+  const editors = [editor('other', file.path), editor('current', 'D:/other/demo.md'),
+    editor('current', file.path, false), editor('current', 'd:/notes/demo.md')]
+  const api = client({ Event, document: { querySelectorAll: s => s.includes('data-sidebar-surface') ? editors : [] } })
+  const ctx = {
+    sidebarRightTabs: { get: () => true, candidates: () => [{ kind: 'editor' }] },
+    sidebarRight: { mounted: { getSnapshot: () => 'current' }, openResource(url, opts) { events.push(opts.kind ?? 'default') } },
+  }
+  api.store.set({ query: 'import', detail })
+  const t = api.COPY.zh
+  await nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick()
+  assert.deepEqual(events, ['default', ['current', 'd:/notes/demo.md', true], ['change', 'import'], 'next'])
+  assert.ok(options.every(option => !option.checked))
+})
+
+test('file opening leaves the detail visible if no session is available and ignores a superseded navigation', async () => {
+  const item = { path: '/src/file.txt' }
+  const api = client()
+  const t = api.COPY.en
+  const detail = { item, result: { ok: true, kind: 'file', file: item } }
+  let opened = 0, mounted
+  const ctx = {
+    sidebarRight: { mounted: { getSnapshot: () => mounted }, openResource() { opened++ } },
+    layout: { selectPanel() { mounted = 'different' } },
+  }
+  api.store.set({ detail, surface: 'page' })
+  const open = nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick
+  await open()
+  assert.equal(api.store.get().notice, t.sidebarUnavailable)
+  assert.equal(api.store.get().detail, detail)
+  ctx.uiWorkspace = { mainReference: { sessionId: 'previous' } }
+  await open()
+  assert.equal(opened, 0)
+})
+
+test('sidebar hides unsupported binaries and uses available document and media viewers', () => {
+  const api = client()
+  const t = api.COPY.zh
+  const ctx = {
+    sidebarRight: { openResource() {} },
+    documentPreviews: { getSnapshot: () => [
+      { binaryExtensions: ['pdf', 'png', 'docx'] }, { extensions: ['js'], binaryExtensions: [] },
+    ] },
+    betterSidebar: { matchFileViewer: path => ({ id: path.endsWith('.mp4') ? 'media' : 'code' }) },
+  }
+  for (const ext of ['pdf', 'PNG', 'docx', 'mp4', 'zip', 'exe', 'db', 'js']) {
+    const file = { path: '/src/file.' + ext, binary: true }
+    const detail = { item: file, result: { ok: true, kind: 'file', file } }
+    const tree = nodes(api.DetailPane({ detail, ctx, t }))
+    const supported = ['pdf', 'PNG', 'docx', 'mp4'].includes(ext)
+    assert.equal(tree.some(n => n.children.includes(t.openSidebar)), supported, ext)
+    assert.equal(tree.some(n => n.children.includes(t.sidebarUnsupported)), !supported, ext)
+    assert.ok(tree.some(n => n.children.includes(t.reveal)))
+  }
+})
+
+test('missing, changed and superseded file checks do not close search or open stale tabs', async () => {
+  let result, release
+  const file = { path: '/src/a.txt', bytes: 10, modified: 1 }
+  const detail = { item: file, result: { ok: true, kind: 'file', file } }
+  const api = client({ fetch: async (_, opts) => {
+    assert.deepEqual(JSON.parse(opts.body), { kind: 'file-check', path: file.path })
+    return response(await result)
+  } })
+  const t = api.COPY.zh
+  const actions = []
+  const ctx = { sidebarRight: { mounted: { getSnapshot: () => 'current' }, openResource() { actions.push('open') } },
+    layout: { selectPanel(id) { actions.push(id) } } }
+  api.store.set({ detail, surface: 'page' })
+  const open = nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick
+  result = { ok: false, error: 'file-not-found' }
+  await open()
+  assert.equal(api.store.get().notice, t.sidebarMissing)
+  result = { ok: true, bytes: 10, modified: 2 }
+  await open()
+  assert.equal(api.store.get().notice, t.sidebarChanged)
+  result = new Promise(resolve => { release = resolve })
+  const pending = open()
+  api.leaveDetail()
+  release({ ok: true, bytes: 10, modified: 1 })
+  await pending
+  assert.deepEqual(actions, [])
+  assert.equal(api.store.get().surface, 'page')
+})
+
+test('sidebar routing refuses an archived owner, retries an unloaded viewer and restores detail after rejection', async () => {
+  const api = client()
+  const t = api.COPY.en
+  const file = { path: '/notes/demo.txt', workspaceId: 'ws', line: 2 }
+  const detail = { item: file, result: { ok: true, kind: 'file', file } }
+  const panels = [], attempts = []
+  const space = { workspaceId: 'ws', sessionIds: ['old'] }
+  const ctx = {
+    workspaces: { list: { getSnapshot: () => ({ items: [space], archivedSessionIds: ['old'] }) } },
+    sidebarRightTabs: { get: () => true },
+    sidebarRight: { mounted: { getSnapshot: () => 'current' }, async openResource(url, opts) {
+      attempts.push(opts.kind)
+      throw new Error('unavailable')
+    } },
+    layout: { selectPanel(id) { panels.push(id) } },
+  }
+  api.store.set({ query: 'demo', detail, surface: 'page' })
+  const open = nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick
+  await open()
+  assert.equal(api.store.get().notice, t.sidebarUnavailable)
+  assert.deepEqual(attempts, [])
+  space.sessionIds.push('current')
+  await open()
+  assert.deepEqual(attempts, ['pinpoint-search.file', undefined])
+  assert.deepEqual(panels, [null, 'pinpoint-search'])
+  assert.equal(api.store.get().notice, t.sidebarFailed)
+  assert.equal(api.store.get().detail, detail)
+})
+
+test('late preview failure and unavailable Find give distinct feedback without interrupting a different tab', async () => {
+  let address, failed = true
+  const view = {
+    getAttribute: () => address, getClientRects: () => [1], closest: () => null,
+    querySelector: s => (failed ? s.includes('data-textpreview-failed') : s.includes('data-find-unavailable')) ? {} : null,
+  }
+  const api = client({ document: { querySelectorAll: s => s.includes('data-textpreview-url') ? [view] : [] } })
+  const t = api.COPY.zh
+  const file = { path: '/a.txt', line: 1, bytes: 4, modified: 5 }
+  const detail = { item: file, result: { ok: true, kind: 'file', file: { path: file.path } } }
+  const ctx = { sidebarRight: { mounted: { getSnapshot: () => 'current' },
+    active: () => ({ contentId: address }), openResource(url) { address = url } } }
+  const open = nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick
+  api.store.set({ query: 'demo', detail })
+  await open()
+  assert.equal(api.store.get().sidebarNotice, t.sidebarFailed)
+  failed = false
+  await open()
+  assert.equal(api.store.get().sidebarNotice, t.sidebarNoFind)
+  api.store.set({ sidebarNotice: undefined })
+  ctx.sidebarRight.openResource = () => { address = 'another-tab' }
+  await open()
+  assert.equal(api.store.get().sidebarNotice, undefined)
+  assert.equal(api.store.get().notice, undefined)
+})
+
+test('a sidebar service that silently ignores open leaves an actionable error in file details', async () => {
+  const api = client({ setTimeout: callback => callback() })
+  const t = api.COPY.zh
+  const file = { path: '/notes/file.py', line: 1 }
+  const detail = { item: file, result: { ok: true, kind: 'file', file } }
+  const ctx = {
+    sidebarRight: { mounted: { getSnapshot: () => 'current' }, active: () => undefined, openResource() {} },
+    layout: { selectPanel() {} },
+  }
+  api.store.set({ detail, surface: 'page', query: 'hello' })
+  await nodes(api.DetailPane({ detail, ctx, t })).find(n => n.children.includes(t.openSidebar)).props.onClick()
+  assert.equal(api.store.get().notice, t.sidebarFailed)
+  assert.equal(api.store.get().detail, detail)
+})
+
 test('file references count literal occurrences separately and use the same filename for navigation', async () => {
   const name = 'Test notes.md'
   const tool = (seq, args) => ({ seq, type: 'tool/call', data: { name: 'read', arguments: args } })
@@ -774,7 +1037,7 @@ function client(extra = {}, hooks = {}) {
     AbortController, setTimeout, clearTimeout, ...extra,
   }
   runInNewContext(source.replace('    function SidebarGlyph({ size }) {',
-    `    return { ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
+    `    return { groupItems, useSourceViewer, ensureLoaded, targetsFor, rangesIn, startFind, stepFind, stopFind, refreshIndex, runSearch, verifyLanding,
         loadMore, switchTab, hostFilters, restoredCursor, searchCurrentSession, centerMatch, mainFlow, store,
         activateItem, leaveDetail, SearchChrome, ResultRow, ResourceRow, MatchList, DetailPane, ManagerDialog, showManager, placeConfirmation, COPY,
         syncDeletion, CopyPathButton, STYLE,

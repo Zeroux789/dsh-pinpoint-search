@@ -4,7 +4,7 @@
 
 **English** · [中文](README.md) · [Install](#install-or-upgrade) · [Compare](#how-does-it-compare-with-built-in-search) · [Manage sessions](#manage-sessions-across-workspaces) · [Changelog](CHANGELOG.md) · [User guide](docs/DETAIL.en.md)
 
-[![Stable](https://img.shields.io/badge/plugin-v0.3.5-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.5)
+[![Stable](https://img.shields.io/badge/plugin-v0.3.6-blue)](https://github.com/Zeroux789/dsh-pinpoint-search/tree/v0.3.6)
 ![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-blue)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Checks](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml/badge.svg)](https://github.com/Zeroux789/dsh-pinpoint-search/actions/workflows/check.yml)
@@ -40,7 +40,7 @@ The same search box covers workspace files, memories, skills, plugins and settin
 Requires **DSH `0.4.0-rc.2` or later**. Run the command in the active profile directory, `DSH_HOME/profiles/<profile>`. The default Windows desktop profile is `%USERPROFILE%\.dsh\profiles\desktop`.
 
 ```bash
-pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.5
+pnpm add github:Zeroux789/dsh-pinpoint-search#v0.3.6
 ```
 
 For a new installation, add `dsh-pinpoint-search` to the `dsh.profile.bundles` array in that directory's `package.json`. Keep existing entries. Skip this step for upgrades.
@@ -66,6 +66,8 @@ Search for `release`. If one reply mentions both the release checklist and a rel
 - **Return to the original discussion.** Side conversations open independently. Use **Open source session** to return to the parent. Archived matches open in preview first. For subagents, the preview lists sessions that need to be restored together.
 
 ### 2. Trace a file back to a conversation
+
+**Continue searching in Better Sidebar.** Search for `import` and select **Files**. Each file appears once, with its full path and content match count. Select a file and choose **Open in sidebar**. The Find bar opens with `import` already entered and the matches highlighted. Use **Next** or **Previous** to navigate. Better Sidebar is optional. Built-in DSH viewers also support Find for some formats.
 
 Suppose `release.yml` has changed several times and you want to know why someone added a particular step.
 
